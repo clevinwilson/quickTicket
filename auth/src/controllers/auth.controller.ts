@@ -3,6 +3,8 @@ import { User } from "../models/users.model.ts";
 import { ApiError } from "../utils/api-error.ts";
 import { ApiResponse } from "../utils/api-response.ts";
 import { asyncHandler } from "../utils/async-handler.ts"
+import { parseResponse } from "../utils/validate-response.ts";
+import { currentUserResponseSchema } from "../schemas/auth.schema.ts";
 
 const generateAccessToken = async (userId: Types.ObjectId) => {
     const user = await User.findById(userId);
@@ -72,7 +74,24 @@ const signin =  asyncHandler(async(req, res)=>{
     return res.status(201).json(new ApiResponse(200, { user: exsistingUser }, "User signin successfull"))
 })
 
+/**
+ * GET /api/users/currentuser
+ *
+ * Always 200: a signed-out visitor gets `currentUser: null`, not a 401, so a
+ * frontend can ask "who am I?" on page load without handling an error.
+ * The identity comes from the verified JWT (see the currentUser middleware) -
+ * no database lookup.
+ */
+const getCurrentUser = asyncHandler(async (req, res) => {
+    const body = parseResponse(currentUserResponseSchema, {
+        currentUser: req.currentUser ?? null,
+    });
+
+    return res.status(200).json(new ApiResponse(200, body, "Current user fetched"));
+})
+
 export {
     signup,
-    signin
+    signin,
+    getCurrentUser
 }
