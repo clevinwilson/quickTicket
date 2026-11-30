@@ -79,8 +79,8 @@ const signin =  asyncHandler(async(req, res)=>{
  *
  * Always 200: a signed-out visitor gets `currentUser: null`, not a 401, so a
  * frontend can ask "who am I?" on page load without handling an error.
- * The identity comes from the verified JWT (see the currentUser middleware) -
- * no database lookup.
+ * The identity is set by authMiddleware, which verifies the JWT and confirms
+ * the user still exists in the database.
  */
 const getCurrentUser = asyncHandler(async (req, res) => {
     const body = parseResponse(currentUserResponseSchema, {
@@ -90,8 +90,24 @@ const getCurrentUser = asyncHandler(async (req, res) => {
     return res.status(200).json(new ApiResponse(200, body, "Current user fetched"));
 })
 
+/**
+ * POST /api/users/signout
+ *
+ * Setting `req.session = null` makes cookie-session send a Set-Cookie that
+ * expires the session cookie, so the browser drops the JWT.
+ *
+ * No auth required and always 200: signing out when already signed out is a
+ * no-op, not an error.
+ */
+const signout = asyncHandler(async (req, res) => {
+    req.session = null;
+
+    return res.status(200).json(new ApiResponse(200, {}, "User signed out successfully"));
+})
+
 export {
     signup,
     signin,
-    getCurrentUser
+    getCurrentUser,
+    signout
 }
