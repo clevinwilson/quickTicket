@@ -51,6 +51,28 @@ const signup = asyncHandler(async (req, res) => {
     return res.status(201).json(new ApiResponse(200, { user: createdUser }, "User registered successfull"))
 })
 
+const signin =  asyncHandler(async(req, res)=>{
+    const {email, password} = req.body;
+
+    const exsistingUser = await User.findOne({email});
+    if(!exsistingUser){
+        throw new ApiError(404, "Invalid credentials");
+    }
+
+    const isPasswordCorrect = await exsistingUser.isPasswordCorrect(password);
+    if(!isPasswordCorrect){
+        throw new ApiError(401, "Invalid credentials");
+    }
+
+    const { accessToken } = await generateAccessToken(exsistingUser._id);
+
+    req.session = {
+        jwt: accessToken
+    };
+    return res.status(201).json(new ApiResponse(200, { user: exsistingUser }, "User signin successfull"))
+})
+
 export {
-    signup
+    signup,
+    signin
 }

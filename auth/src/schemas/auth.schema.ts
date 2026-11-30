@@ -34,7 +34,7 @@ export const signupBodySchema = z.strictObject({
  * the rules tightened must still be able to sign in. Length rules belong to
  * signup only.
  */
-export const loginBodySchema = z.strictObject({
+export const signinBodySchema = z.strictObject({
     email: emailSchema,
     password: z.string().min(1, "is required"),
 });
@@ -59,6 +59,6 @@ export const currentUserResponseSchema = z.object({
 
 // Types inferred from the schemas - never written out by hand.
 export type SignupBody = z.infer<typeof signupBodySchema>;
-export type LoginBody = z.infer<typeof loginBodySchema>;
+export type SigninBody = z.infer<typeof signinBodySchema>;
 export type CurrentUser = z.infer<typeof currentUserSchema>;
 export type CurrentUserResponse = z.infer<typeof currentUserResponseSchema>;

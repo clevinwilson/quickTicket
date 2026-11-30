@@ -12,10 +12,12 @@ k8s_yaml([
 #
 # The image never contains a .env - it is in .dockerignore on purpose, so one
 # image can run in any environment. The pod gets its environment from a
-# ConfigMap instead, and in local dev that ConfigMap is generated from
-# auth/.env, which stays the single source of truth.
+# Kubernetes Secret instead, and in local dev that Secret is generated from
+# auth/.env, which stays the single source of truth. In production the same
+# Secret name is created by CI / Sealed Secrets / External Secrets, so the
+# Deployment YAML does not change between environments.
 #
-# Two resources, because a ConfigMap change alone does NOT reach a running
+# Two resources, because a Secret change alone does NOT reach a running
 # container: env vars are read once, when the container starts. The second
 # resource is what makes `edit .env -> pod has the new value` work.
 # ---------------------------------------------------------------------------
@@ -26,28 +28,29 @@ SERVICES = [
 ]
 
 for (_image, _context, deployment, _port, env_file) in SERVICES:
-    config_name = deployment.replace('-deployment', '') + '-env'
+    secret_name = deployment.replace('-deployment', '') + '-secrets'
 
-    # 1. Turn the .env file into a ConfigMap. --dry-run=client just prints the
-    #    YAML, which is piped into apply, so this both creates and updates it.
+    # 1. Turn the .env file into a generic (Opaque) Secret. --dry-run=client
+    #    just prints the YAML, which is piped into apply, so this both creates
+    #    and updates it. Values are base64-encoded by kubectl automatically.
     local_resource(
-        config_name,
-        cmd='kubectl create configmap %s --from-env-file=%s --dry-run=client -o yaml | kubectl apply -f -'
-        % (config_name, env_file),
+        secret_name,
+        cmd='kubectl create secret generic %s --from-env-file=%s --dry-run=client -o yaml | kubectl apply -f -'
+        % (secret_name, env_file),
         deps=[env_file],
-        labels=['config'],
+        labels=['secrets'],
     )
 
     # 2. Restart the pod so it picks the new values up. auto_init=False keeps
     #    this from firing on `tilt up` (the pod is already starting with the
     #    current config); it then runs on every later edit of the .env file.
     local_resource(
-        config_name + '-reload',
+        secret_name + '-reload',
         cmd='kubectl rollout restart deployment/%s' % deployment,
         deps=[env_file],
         resource_deps=[deployment],
         auto_init=False,
-        labels=['config'],
+        labels=['secrets'],
     )
 
 for (image, context, deployment, host_port, env_file) in SERVICES:
@@ -68,9 +71,9 @@ for (image, context, deployment, host_port, env_file) in SERVICES:
         deployment,
         port_forwards='%d:3000' % host_port,
         labels=['services'],
-        # The ConfigMap has to exist before the pod starts, or the container
+        # The Secret has to exist before the pod starts, or the container
         # comes up with no MONGO_URI and crashes on boot.
-        resource_deps=[deployment.replace('-deployment', '') + '-env'],
+        resource_deps=[deployment.replace('-deployment', '') + '-secrets'],
     )
 
 # ---------------------------------------------------------------------------
@@ -82,8 +85,21 @@ for (image, context, deployment, host_port, env_file) in SERVICES:
 # Requires: Envoy Gateway installed (see gateway.yaml) and a hosts entry
 #   127.0.0.1  quickticket.test
 # ---------------------------------------------------------------------------
+#
+# `kubectl port-forward svc/...` binds to ONE pod behind the Service and exits
+# ("lost connection to pod") when that pod is replaced - e.g. when Envoy
+# Gateway recreates the proxy after gateway.yaml is re-applied. Tilt does not
+# restart a serve_cmd that exits, so the command is wrapped in a retry loop
+# that reconnects to whichever proxy pod is current.
+_PF = 'kubectl port-forward -n envoy-gateway-system svc/envoy-quickticket 80:80'
+
 local_resource(
     'gateway-port-forward',
-    serve_cmd='kubectl port-forward -n envoy-gateway-system svc/envoy-quickticket 80:80',
+    serve_cmd=(
+        ['powershell', '-NoProfile', '-Command',
+         'while ($true) { %s; Write-Host "port-forward exited, retrying in 2s"; Start-Sleep 2 }' % _PF]
+        if os.name == 'nt'
+        else ['sh', '-c', 'while true; do %s; echo "port-forward exited, retrying in 2s"; sleep 2; done' % _PF]
+    ),
     labels=['gateway'],
 )
