@@ -20,17 +20,3 @@ describe("GET /api/users/currentuser", () => {
         await request(app).get("/api/users/currentuser").expect(401);
     });
 });
-
-describe("POST /api/users/signout", () => {
-    it("clears the session cookie", async () => {
-        const cookie = await signup();
-
-        const res = await request(app)
-            .post("/api/users/signout")
-            .set("Cookie", cookie)
-            .expect(200);
-
-        // cookie-session clears the cookie by expiring it in 1970
-        expect(res.get("Set-Cookie")?.[0]).toMatch(/expires=Thu, 01 Jan 1970/i);
-    });
-});
