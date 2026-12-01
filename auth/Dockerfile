@@ -4,19 +4,16 @@
 # (tsconfig has noEmit + allowImportingTsExtensions), so there is no build step.
 ARG NODE_VERSION=24-alpine
 
-# --- deps: install production dependencies only ---------------------------
-FROM node:${NODE_VERSION} AS deps
-WORKDIR /app
-COPY package.json package-lock.json ./
-RUN npm ci --omit=dev
-
 # --- runtime --------------------------------------------------------------
 FROM node:${NODE_VERSION} AS runtime
 ENV NODE_ENV=production
 WORKDIR /app
 
-COPY --from=deps /app/node_modules ./node_modules
-COPY package.json ./
+# Install production dependencies only (devDependencies are omitted).
+# Copy the manifests first so this layer is cached until they change.
+COPY package.json package-lock.json ./
+RUN npm ci --omit=dev && npm cache clean --force
+
 COPY src ./src
 
 # Drop privileges (the node image ships an unprivileged `node` user).

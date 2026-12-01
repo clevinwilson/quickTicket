@@ -9,7 +9,6 @@ const PORT = process.env.PORT || 3000;
 
 
 connectDB().then(()=>{
-
   app.listen(PORT, () => {
     console.log(`Auth server is running on port ${PORT}`);
   });
@@ -17,5 +16,4 @@ connectDB().then(()=>{
 .catch((err)=>{
   console.log(err);
   process.exit(1);
-  
 })
