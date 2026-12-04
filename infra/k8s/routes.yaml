@@ -29,3 +29,10 @@ spec:
       backendRefs:
         - name: auth-srv # the ClusterIP Service in auth-depl.yaml
           port: 3000 # the Service's port, not the container port
+    - matches:
+        - path:
+            type: PathPrefix
+            value: /
+      backendRefs:
+        - name: client-srv # the ClusterIP Service in client-depl.yaml
+          port: 3000 # the Service's port, not the container port

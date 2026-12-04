@@ -77,6 +77,30 @@ for (image, context, deployment, host_port, env_file) in SERVICES:
     )
 
 # ---------------------------------------------------------------------------
+# Client (Next.js) - kept out of SERVICES because it has no .env/Secret, no
+# `dev` build target and no src/ folder (Next uses app/). Code changes are
+# synced into the container and picked up by `next dev`'s own hot reload;
+# a dependency change rebuilds the image.
+# ---------------------------------------------------------------------------
+docker_build(
+    'clevinmw/client',
+    'client',
+    live_update=[
+        fall_back_on([
+            'client/package.json',
+            'client/package-lock.json',
+        ]),
+        sync('client', '/app'),
+    ],
+)
+
+k8s_resource(
+    'client-depl',
+    port_forwards='3001:3000',  # 3000 on the host is already taken by auth
+    labels=['services'],
+)
+
+# ---------------------------------------------------------------------------
 # Gateway: http://quickticket.test -> localhost:80 -> Envoy proxy
 #
 # Docker Desktop's kind-based cluster can't provision LoadBalancer Services,
