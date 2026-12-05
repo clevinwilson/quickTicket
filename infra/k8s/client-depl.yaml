@@ -15,6 +15,9 @@ spec:
       containers:
         - name: client
           image: clevinmw/client
+          envFrom:
+            - secretRef:
+                name: client-secrets
 ---
 apiVersion: v1
 kind: Service

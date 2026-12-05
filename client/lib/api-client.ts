@@ -1,9 +1,36 @@
 import axios from "axios";
 
-/** Shared HTTP client. Requests go to /api on the same host, through the gateway. */
-export const api = axios.create({ baseURL: "/api", timeout: 10_000 });
+export const api = axios.create({ timeout: 10_000 });
 
-/** The body every service sends back when a request fails. */
+// Runs before every request and picks the right settings.
+api.interceptors.request.use(async (config) => {
+  if (typeof window === "undefined") {
+    console.log("Server-side request to:", config.url);
+    // Server: go through Envoy inside the cluster
+    const { headers } = await import("next/headers");
+    const incoming = await headers();
+
+    config.baseURL = process.env.GATEWAY_URL;
+    config.headers.set("Host", process.env.GATEWAY_HOST);
+    config.headers.set("cookie", incoming.get("cookie") ?? "");
+  } else {
+    console.log("Client-side request to:", config.url);
+    // Browser: same host, and cookies are sent automatically
+    config.baseURL = "/";
+  }
+  return config;
+});
+
+api.interceptors.response.use(
+  (response) => response,
+  (error) => {
+    if (typeof window === "undefined") {
+      console.error("API error:", error.config?.url, error.response?.status ?? error.message);
+    }
+    return Promise.reject(error);
+  },
+);
+
 export type ApiErrorBody = {
   message: string;
   errors?: { field?: string; message: string }[];

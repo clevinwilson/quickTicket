@@ -127,3 +127,21 @@ local_resource(
     ),
     labels=['gateway'],
 )
+
+
+#client
+local_resource(
+    'client-secrets',
+    cmd='kubectl create secret generic client-secrets --from-env-file=client/.env --dry-run=client -o yaml | kubectl apply -f -',
+    deps=['client/.env'],
+    labels=['secrets'],
+)
+
+local_resource(
+    'client-secrets-reload',
+    cmd='kubectl rollout restart deployment/client-depl',
+    deps=['client/.env'],
+    resource_deps=['client-depl'],
+    auto_init=False,
+    labels=['secrets'],
+)
