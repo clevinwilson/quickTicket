@@ -1,13 +1,10 @@
 import Link from "next/link";
 import { Suspense } from "react";
 
-import { getCurrentUser } from "@/lib/auth-api";
-import type { User } from "@/types/user";
+import { getSessionUser } from "@/lib/current-user";
 
 async function CurrentUser() {
-  // Resolves for both 200 (signed in) and 401 (signed out).
-  const res = await getCurrentUser();
-  const user: User | null = res.status === 200 ? res.data.data.currentUser : null;
+  const user = await getSessionUser();
 
   if (user) {
     return <p className="text-muted">Signed in as {user.email}</p>;

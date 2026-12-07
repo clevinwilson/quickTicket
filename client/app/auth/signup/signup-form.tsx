@@ -26,7 +26,10 @@ export function SignupForm() {
       password: String(data.get("password")),
     });
 
-    if (res) router.push("/");
+    if (res) {
+      router.push("/");
+      router.refresh(); // updates the header
+    }
   }
 
   return (
