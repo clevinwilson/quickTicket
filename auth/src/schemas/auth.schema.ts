@@ -1,3 +1,4 @@
+import { currentUserSchema } from "@quickticket/common";
 import { z } from "zod";
 
 /**
@@ -39,13 +40,6 @@ export const signinBodySchema = z.strictObject({
     password: z.string().min(1, "is required"),
 });
 
-/** The identity shape /api/users/currentuser returns when a session exists. */
-export const currentUserSchema = z.object({
-    // Tighten to z.uuid() once ids are generated as UUIDs.
-    id: z.string().min(1),
-    email: z.email(),
-});
-
 /**
  * The full response body of GET /api/users/currentuser.
  *
@@ -60,5 +54,4 @@ export const currentUserResponseSchema = z.object({
 // Types inferred from the schemas - never written out by hand.
 export type SignupBody = z.infer<typeof signupBodySchema>;
 export type SigninBody = z.infer<typeof signinBodySchema>;
-export type CurrentUser = z.infer<typeof currentUserSchema>;
 export type CurrentUserResponse = z.infer<typeof currentUserResponseSchema>;

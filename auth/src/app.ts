@@ -1,7 +1,7 @@
 import express from "express";
 import cookieSession from "cookie-session";
 
-import { errorHandler, notFoundHandler } from "./middlewares/error-handler.ts";
+import { errorHandler, notFoundHandler } from "@quickticket/common";
 import authRoutes from "./routes/auth.route.ts";
 
 const app = express();

@@ -1,6 +1,6 @@
 import mongoose from "mongoose";
 
-import { DatabaseConnectionError } from "../errors/index.ts";
+import { DatabaseConnectionError } from "@quickticket/common";
 
 /**
  * Startup order is never guaranteed in Kubernetes: this pod can be scheduled

@@ -1,6 +1,6 @@
 import type { ZodType } from "zod";
 
-import { ResponseValidationError } from "../errors/index.ts";
+import { ResponseValidationError } from "@quickticket/common";
 
 /**
  * Checks an outgoing payload against its schema before it is sent.

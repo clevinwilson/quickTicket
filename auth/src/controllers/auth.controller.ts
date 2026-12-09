@@ -1,6 +1,6 @@
 import type { Types } from "mongoose";
 import { User } from "../models/users.model.ts";
-import { ApiError } from "../utils/api-error.ts";
+import { ApiError } from "@quickticket/common";
 import { ApiResponse } from "../utils/api-response.ts";
 import { asyncHandler } from "../utils/async-handler.ts"
 import { parseResponse } from "../utils/validate-response.ts";
