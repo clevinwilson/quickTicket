@@ -7,29 +7,25 @@ k8s_yaml([
     if f.endswith('.yaml') or f.endswith('.yml')
 ])
 
+# ===========================================================================
+# Shared helpers
+# ===========================================================================
+
 # ---------------------------------------------------------------------------
 # Environment variables
 #
 # The image never contains a .env - it is in .dockerignore on purpose, so one
 # image can run in any environment. The pod gets its environment from a
 # Kubernetes Secret instead, and in local dev that Secret is generated from
-# auth/.env, which stays the single source of truth. In production the same
-# Secret name is created by CI / Sealed Secrets / External Secrets, so the
-# Deployment YAML does not change between environments.
+# the service's .env, which stays the single source of truth. In production
+# the same Secret name is created by CI / Sealed Secrets / External Secrets,
+# so the Deployment YAML does not change between environments.
 #
 # Two resources, because a Secret change alone does NOT reach a running
 # container: env vars are read once, when the container starts. The second
 # resource is what makes `edit .env -> pod has the new value` work.
 # ---------------------------------------------------------------------------
-
-# image, context, deployment, host port, env file
-SERVICES = [
-    ('clevinmw/auth', 'auth', 'auth-deployment', 3000, 'auth/.env'),
-]
-
-for (_image, _context, deployment, _port, env_file) in SERVICES:
-    secret_name = deployment.replace('-deployment', '') + '-secrets'
-
+def env_secret(secret_name, env_file, deployment):
     # 1. Turn the .env file into a generic (Opaque) Secret. --dry-run=client
     #    just prints the YAML, which is piped into apply, so this both creates
     #    and updates it. Values are base64-encoded by kubectl automatically.
@@ -53,7 +49,12 @@ for (_image, _context, deployment, _port, env_file) in SERVICES:
         labels=['secrets'],
     )
 
-for (image, context, deployment, host_port, env_file) in SERVICES:
+# ---------------------------------------------------------------------------
+# Node/TypeScript service: `dev` build target with hot reload. A change in
+# src/ is synced into the container and picked up by `node --watch`; a
+# dependency change rebuilds the image.
+# ---------------------------------------------------------------------------
+def node_service(image, context, deployment, host_port, secret_name):
     docker_build(
         image,
         context,
@@ -73,15 +74,30 @@ for (image, context, deployment, host_port, env_file) in SERVICES:
         labels=['services'],
         # The Secret has to exist before the pod starts, or the container
         # comes up with no MONGO_URI and crashes on boot.
-        resource_deps=[deployment.replace('-deployment', '') + '-secrets'],
+        resource_deps=[secret_name],
     )
 
-# ---------------------------------------------------------------------------
-# Client (Next.js) - kept out of SERVICES because it has no .env/Secret, no
-# `dev` build target and no src/ folder (Next uses app/). Code changes are
-# synced into the container and picked up by `next dev`'s own hot reload;
-# a dependency change rebuilds the image.
-# ---------------------------------------------------------------------------
+# ===========================================================================
+# Auth service  (http://localhost:3000)
+# ===========================================================================
+env_secret('auth-secrets', 'auth/.env', 'auth-deployment')
+node_service('clevinmw/auth', 'auth', 'auth-deployment', 3000, 'auth-secrets')
+
+# ===========================================================================
+# Tickets service  (http://localhost:3002)
+# ===========================================================================
+env_secret('tickets-secrets', 'tickets/.env', 'tickets-deployment')
+node_service('clevinmw/tickets', 'tickets', 'tickets-deployment', 3002, 'tickets-secrets')
+
+# ===========================================================================
+# Client (Next.js)  (http://localhost:3001)
+#
+# Not a node_service(): it has no `dev` build target and no src/ folder (Next
+# uses app/). Code changes are synced into the container and picked up by
+# `next dev`'s own hot reload; a dependency change rebuilds the image.
+# ===========================================================================
+env_secret('client-secrets', 'client/.env', 'client-depl')
+
 docker_build(
     'clevinmw/client',
     'client',
@@ -98,9 +114,10 @@ k8s_resource(
     'client-depl',
     port_forwards='3001:3000',  # 3000 on the host is already taken by auth
     labels=['services'],
+    resource_deps=['client-secrets'],
 )
 
-# ---------------------------------------------------------------------------
+# ===========================================================================
 # Gateway: http://quickticket.test -> localhost:80 -> Envoy proxy
 #
 # Docker Desktop's kind-based cluster can't provision LoadBalancer Services,
@@ -108,13 +125,13 @@ k8s_resource(
 # and is reached through this port-forward while Tilt is running.
 # Requires: Envoy Gateway installed (see gateway.yaml) and a hosts entry
 #   127.0.0.1  quickticket.test
-# ---------------------------------------------------------------------------
 #
 # `kubectl port-forward svc/...` binds to ONE pod behind the Service and exits
 # ("lost connection to pod") when that pod is replaced - e.g. when Envoy
 # Gateway recreates the proxy after gateway.yaml is re-applied. Tilt does not
 # restart a serve_cmd that exits, so the command is wrapped in a retry loop
 # that reconnects to whichever proxy pod is current.
+# ===========================================================================
 _PF = 'kubectl port-forward -n envoy-gateway-system svc/envoy-quickticket 80:80'
 
 local_resource(
@@ -126,22 +143,4 @@ local_resource(
         else ['sh', '-c', 'while true; do %s; echo "port-forward exited, retrying in 2s"; sleep 2; done' % _PF]
     ),
     labels=['gateway'],
-)
-
-
-#client
-local_resource(
-    'client-secrets',
-    cmd='kubectl create secret generic client-secrets --from-env-file=client/.env --dry-run=client -o yaml | kubectl apply -f -',
-    deps=['client/.env'],
-    labels=['secrets'],
-)
-
-local_resource(
-    'client-secrets-reload',
-    cmd='kubectl rollout restart deployment/client-depl',
-    deps=['client/.env'],
-    resource_deps=['client-depl'],
-    auto_init=False,
-    labels=['secrets'],
 )
