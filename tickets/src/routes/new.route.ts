@@ -10,8 +10,8 @@ const router = express.Router();
 
 
 router.route("/").post(authMiddleware, requireAuth, validate({ body: createTicketBodySchema }), createNewTicket);
-router.route("/:id").get(validate({ params: ticketIdParamsSchema }), getTicketById);
-router.route('/').get(getTickets);
+router.route("/:id").get(authMiddleware, requireAuth, validate({ params: ticketIdParamsSchema }), getTicketById);
+router.route('/').get(authMiddleware, requireAuth, getTickets);
 router.route("/:id").put(authMiddleware, requireAuth, validate({ params: ticketIdParamsSchema, body: updateTicketBodySchema }), updateTicket);
 
 export default router;

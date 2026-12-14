@@ -16,7 +16,7 @@ it('returns a 404 if the ticket is not found', async () => {
 it('returns the ticket if the ticket is found', async () => {
 
     const title = 'concert';
-    const price = '20';
+    const price = 20;
 
     const ticketResponse = await request(app)
         .post('/api/tickets')
@@ -35,7 +35,7 @@ it('returns the ticket if the ticket is found', async () => {
         .expect(200)
 
     expect(ticketRes.body.data.ticket.title).toEqual(title);
-    expect(ticketRes.body.data.ticket.price).toEqual(Number(price));
+    expect(ticketRes.body.data.ticket.price).toEqual(price);
 })
 
 it('returns a 400 if the ticket id is invalid', async () => {

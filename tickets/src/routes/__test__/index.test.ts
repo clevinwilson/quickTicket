@@ -10,7 +10,7 @@ const createTicket = () => {
         .set("Cookie", signin())
         .send({
             title: "tickettitle",
-            price: "20"
+            price: 20
         })
 }
 

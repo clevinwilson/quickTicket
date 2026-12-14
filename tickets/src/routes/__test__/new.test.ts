@@ -54,7 +54,7 @@ it('returns an error if an invalid price is provided', async () => {
         .set('Cookie', signin())
         .send({
             title: 'title ',
-            price: '-10'
+            price: -10
         })
         .expect(400);
 
@@ -72,7 +72,7 @@ it('creates a ticket if valid title and price are provided', async () => {
     expect(tickets.length).toEqual(0);
 
     const title = 'title';
-    const price = '20';
+    const price = 20;
 
     await request(app)
         .post('/api/tickets')
@@ -86,5 +86,5 @@ it('creates a ticket if valid title and price are provided', async () => {
     tickets = await Ticket.find({});
     expect(tickets.length).toEqual(1);
     expect(tickets[0]?.title).toEqual(title);
-    expect(tickets[0]?.price).toEqual(Number(price));
+    expect(tickets[0]?.price).toEqual(price);
 });
