@@ -1,4 +1,6 @@
 
+import { ApiError } from "@quickticket/common";
+
 import { ApiResponse } from "../utils/api-response.ts";
 import { asyncHandler } from "../utils/async-handler.ts";
 import { Ticket } from "../models/ticket.model.ts";
@@ -23,12 +25,40 @@ const getTicketById = asyncHandler(async (req, res) => {
      const { id } = req.params;
      const ticket = await Ticket.findById(id);
 
-     if(!ticket) {
+     if (!ticket) {
           return res.status(404).json(new ApiResponse(404, null, "Ticket not found"));
      }
 
      return res.status(200).json(new ApiResponse(200, { ticket }, "Ticket found successfully"));
 })
 
+const getTickets = asyncHandler(async (req, res) => {
+     const tickets = await Ticket.find({});
 
-export { createNewTicket, getTicketById };
+     return res.status(200).json(new ApiResponse(200, { tickets }, "tickets feached successfully"))
+})
+
+
+const updateTicket = asyncHandler(async (req, res) => {
+     const { id } = req.params;
+     const { title, price } = req.body;
+
+     const ticket = await Ticket.findById(id);
+
+     if (!ticket) {
+          throw new ApiError(404, "Ticket not found");
+     }
+
+     // Only the user who created the ticket may change it
+     if (ticket.userId !== req.currentUser?.id) {
+          throw new ApiError(403, "You are not allowed to update this ticket");
+     }
+
+     ticket.set({ title, price });
+     await ticket.save();
+
+     return res.status(200).json(new ApiResponse(200, { ticket }, "Ticket updated successfully"));
+})
+
+
+export { createNewTicket, getTicketById, getTickets, updateTicket };

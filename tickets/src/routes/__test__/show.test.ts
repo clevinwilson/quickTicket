@@ -37,3 +37,10 @@ it('returns the ticket if the ticket is found', async () => {
     expect(ticketRes.body.data.ticket.title).toEqual(title);
     expect(ticketRes.body.data.ticket.price).toEqual(Number(price));
 })
+
+it('returns a 400 if the ticket id is invalid', async () => {
+    await request(app)
+        .get('/api/tickets/not-a-valid-id')
+        .send()
+        .expect(400)
+})
