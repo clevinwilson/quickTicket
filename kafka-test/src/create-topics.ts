@@ -1,4 +1,4 @@
-import { Topics } from './event/topics.ts';
+import { Topics } from '@quickticket/common';
 import { kafka } from './kafka.ts';
 
 const admin = kafka.admin(); // admin manages topics, it doesn't send messages

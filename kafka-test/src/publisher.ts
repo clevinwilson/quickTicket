@@ -11,6 +11,7 @@ try {
     id: '123',
     title: 'concert',
     price: 20,
+    userId: 'user-1',
   });
 } finally {
   await producer.disconnect(); // runs even if publish fails
