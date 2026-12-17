@@ -144,3 +144,6 @@ local_resource(
     ),
     labels=['gateway'],
 )
+
+
+k8s_resource('kafka-depl', port_forwards='9092:9092', labels=['infra'])

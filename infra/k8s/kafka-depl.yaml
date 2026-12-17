@@ -1,0 +1,65 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: kafka-depl
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate # stop the old broker before starting a new one
+  selector:
+    matchLabels:
+      app: kafka
+  template:
+    metadata:
+      labels:
+        app: kafka
+    spec:
+      enableServiceLinks: false # stops k8s adding its own KAFKA_* variables, which the image reads as config
+      containers:
+        - name: kafka
+          image: apache/kafka:4.2.0
+          ports:
+            - name: internal
+              containerPort: 29092
+            - name: external
+              containerPort: 9092
+          env:
+            - name: KAFKA_NODE_ID # unique number of this server
+              value: '1'
+            - name: KAFKA_PROCESS_ROLES # broker stores messages, controller manages the cluster (no ZooKeeper)
+              value: broker,controller
+            - name: KAFKA_CONTROLLER_QUORUM_VOTERS # id@host:port of the controllers
+              value: 1@localhost:9093
+            - name: KAFKA_CONTROLLER_LISTENER_NAMES
+              value: CONTROLLER
+            - name: KAFKA_LISTENERS # ports Kafka opens
+              value: INTERNAL://:29092,EXTERNAL://:9092,CONTROLLER://:9093
+            - name: KAFKA_ADVERTISED_LISTENERS # addresses Kafka tells clients to use
+              value: INTERNAL://kafka-srv:29092,EXTERNAL://localhost:9092
+            - name: KAFKA_LISTENER_SECURITY_PROTOCOL_MAP # PLAINTEXT = no encryption, dev only
+              value: INTERNAL:PLAINTEXT,EXTERNAL:PLAINTEXT,CONTROLLER:PLAINTEXT
+            - name: KAFKA_INTER_BROKER_LISTENER_NAME
+              value: INTERNAL
+            - name: KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR # 1 copy, because we have 1 broker
+              value: '1'
+            - name: KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR
+              value: '1'
+            - name: KAFKA_TRANSACTION_STATE_LOG_MIN_ISR
+              value: '1'
+            - name: KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS # listeners start faster in dev
+              value: '0'
+            - name: KAFKA_AUTO_CREATE_TOPICS_ENABLE # a typo must not create a new topic
+              value: 'false'
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: kafka-srv
+spec:
+  selector:
+    app: kafka
+  ports:
+    - name: internal
+      protocol: TCP
+      port: 29092
+      targetPort: 29092
