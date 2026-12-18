@@ -1,12 +1,5 @@
 import { Schema, model, type InferSchemaType, type HydratedDocument } from "mongoose";
 
-// Properties required to create a new ticket
-interface TicketAttrs {
-    title: string;
-    price: number;
-    userId: string;
-}
-
 const ticketSchema = new Schema(
     {
         title: {
@@ -27,12 +20,6 @@ const ticketSchema = new Schema(
     },
     {
         timestamps: true,
-        statics: {
-            // Type-safe way to create a ticket: Ticket.build({ title, price, userId })
-            build(attrs: TicketAttrs) {
-                return new this(attrs);
-            },
-        },
         toJSON: {
             // Shape the JSON returned to clients: expose `id`, hide Mongo internals
             transform(_doc, ret: Record<string, any>) {

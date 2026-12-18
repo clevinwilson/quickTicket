@@ -23,6 +23,11 @@ spec:
               containerPort: 29092
             - name: external
               containerPort: 9092
+          readinessProbe:
+            tcpSocket:
+              port: 29092
+            initialDelaySeconds: 10
+            periodSeconds: 5
           env:
             - name: KAFKA_NODE_ID # unique number of this server
               value: '1'
@@ -50,6 +55,7 @@ spec:
               value: '0'
             - name: KAFKA_AUTO_CREATE_TOPICS_ENABLE # a typo must not create a new topic
               value: 'false'
+      
 ---
 apiVersion: v1
 kind: Service

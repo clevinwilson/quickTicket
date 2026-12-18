@@ -1,6 +1,11 @@
-import { afterAll, beforeAll, beforeEach } from "vitest";
+import { afterAll, beforeAll, beforeEach, vi } from "vitest";
 import { MongoMemoryServer } from "mongodb-memory-server";
 import mongoose from "mongoose";
+
+// Tests have no Kafka, so the real producer is replaced with a fake one.
+vi.mock("../kafka.ts", () => ({
+    producer: { send: vi.fn() },
+}));
 
 /**
  * Each test file gets its own throwaway MongoDB running in memory, so tests

@@ -1,0 +1,55 @@
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: kafka-topics-init
+spec:
+  backoffLimit: 5
+  ttlSecondsAfterFinished: 600
+  template:
+    spec:
+      restartPolicy: OnFailure
+      containers:
+        - name: create-topics
+          image: apache/kafka:4.2.0   # same image as the broker, so the CLI tools match
+          envFrom:
+            - configMapRef:
+                name: kafka-topics-config
+          volumeMounts:
+            - name: topics
+              mountPath: /config
+          command: ['/bin/sh', '-c']
+          args:
+            - |
+              set -eu
+              BS=kafka-srv:29092
+              KT=/opt/kafka/bin/kafka-topics.sh
+              KC=/opt/kafka/bin/kafka-configs.sh
+
+              # Kafka may still be booting, so wait for it
+              until $KT --bootstrap-server $BS --list >/dev/null 2>&1; do
+                echo "waiting for kafka..."; sleep 3
+              done
+
+              while IFS=, read -r name partitions retention; do
+                [ -z "$name" ] && continue
+                echo "ensuring topic $name"
+                $KT --bootstrap-server $BS --create --if-not-exists \
+                  --topic "$name" --partitions "$partitions" \
+                  --replication-factor "$REPLICATION_FACTOR" \
+                  --config retention.ms="$retention" \
+                  --config min.insync.replicas="$MIN_ISR"
+
+                # fix config drift if the topic already existed
+                $KC --bootstrap-server $BS --alter --entity-type topics \
+                  --entity-name "$name" \
+                  --add-config retention.ms="$retention",min.insync.replicas="$MIN_ISR"
+              done < /config/topics.csv
+
+              echo "final topic list:"; $KT --bootstrap-server $BS --list
+      volumes:
+        - name: topics
+          configMap:
+            name: kafka-topics-config
+            items:
+              - key: topics.csv
+                path: topics.csv

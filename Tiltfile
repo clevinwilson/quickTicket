@@ -147,3 +147,14 @@ local_resource(
 
 
 k8s_resource('kafka-depl', port_forwards='9092:9092', labels=['infra'])
+
+# Creates the Kafka topics (auto-create is off). Lives in infra/kafka, not
+# infra/k8s, because a Job can't be edited in place: it is deleted and
+# re-created whenever its files change.
+local_resource(
+    'kafka-topics',
+    cmd='kubectl delete job kafka-topics-init --ignore-not-found && kubectl apply -f infra/kafka/',
+    deps=['infra/kafka'],
+    resource_deps=['kafka-depl'],
+    labels=['infra'],
+)

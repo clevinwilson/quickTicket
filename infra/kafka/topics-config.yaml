@@ -1,0 +1,11 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: kafka-topics-config
+data:
+  # name,partitions,retention.ms
+  topics.csv: |
+    ticket.created,3,604800000
+    ticket.updated,3,604800000
+  REPLICATION_FACTOR: '1'   # prod: 3
+  MIN_ISR: '1'              # prod: 2
