@@ -121,3 +121,23 @@ it('does not publish an event if the request is invalid', async () => {
 
     expect(producer.send).not.toHaveBeenCalled();
 });
+
+
+it('rolls back the ticket if something fails inside the transaction', async () => {
+    const realCreate = Ticket.create.bind(Ticket) as (...args: any[]) => Promise<any>;
+
+    // Let create() really write the ticket (inside the transaction), then fail
+    vi.spyOn(Ticket, 'create').mockImplementationOnce((async (...args: any[]) => {
+        await realCreate(...args);
+        throw new Error('boom');
+    }) as any);
+
+    await request(app)
+        .post('/api/tickets')
+        .set('Cookie', signin())
+        .send({ title: 'concert', price: 20 })
+        .expect(500);
+
+    expect(await Ticket.countDocuments()).toEqual(0); // the write was undone
+    expect(producer.send).not.toHaveBeenCalled();
+});

@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, beforeEach, vi } from "vitest";
-import { MongoMemoryServer } from "mongodb-memory-server";
+import { MongoMemoryReplSet } from "mongodb-memory-server";
 import mongoose from "mongoose";
 
 // Tests have no Kafka, so the real producer is replaced with a fake one.
@@ -11,10 +11,10 @@ vi.mock("../kafka.ts", () => ({
  * Each test file gets its own throwaway MongoDB running in memory, so tests
  * never touch a real database and files can run in parallel without sharing data.
  */
-let mongo: MongoMemoryServer;
+let mongo: MongoMemoryReplSet; // transactions need a replica set, a standalone server rejects them
 
 beforeAll(async () => {
-    mongo = await MongoMemoryServer.create();
+    mongo = await MongoMemoryReplSet.create({ replSet: { count: 1 } });
     await mongoose.connect(mongo.getUri());
 });
 

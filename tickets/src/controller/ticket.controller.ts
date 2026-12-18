@@ -1,9 +1,10 @@
 
+import mongoose from "mongoose";
 import { ApiError } from "@quickticket/common";
 
 import { ApiResponse } from "../utils/api-response.ts";
 import { asyncHandler } from "../utils/async-handler.ts";
-import { Ticket } from "../models/ticket.model.ts";
+import { Ticket, type TicketDoc } from "../models/ticket.model.ts";
 import { TicketCreatedPublisher } from "../events/ticket-created-publisher.ts";
 import { TicketUpdatedPublisher } from "../events/ticket-updated-publisher.ts";
 import { producer } from "../kafka.ts";
@@ -12,14 +13,23 @@ const createNewTicket = asyncHandler(async (req, res) => {
      const { title, price } = req.body;
      const user = req.currentUser;
 
-     const newTicket = await Ticket.create({
-          title,
-          price,
-          userId: user?.id
-     });
+     const session = await mongoose.startSession();
+     let newTicket!: TicketDoc;
 
-     newTicket.save();
+     try {
+          await session.withTransaction(async () => {
+               // create() only accepts options in the array form, and returns an array
+               const [created] = await Ticket.create(
+                    [{ title, price, userId: user?.id }],
+                    { session }
+               );
+               newTicket = created!; // one document in, one document out
+          });
+     } finally {
+          await session.endSession();
+     }
 
+     // Kafka is not part of the transaction, so publish only after the commit
      await new TicketCreatedPublisher(producer).publish({
           id: newTicket.id,
           title: newTicket.title as string,
@@ -53,19 +63,31 @@ const updateTicket = asyncHandler(async (req, res) => {
      const { id } = req.params;
      const { title, price } = req.body;
 
-     const ticket = await Ticket.findById(id);
+     const session = await mongoose.startSession();
+     let ticket!: TicketDoc;
 
-     if (!ticket) {
-          throw new ApiError(404, "Ticket not found");
+     try {
+          // Reading and writing in one transaction: nobody can change the ticket in between.
+          // A throw (404/403 here) aborts the transaction and reaches the error handler.
+          await session.withTransaction(async () => {
+               const found = await Ticket.findById(id).session(session);
+
+               if (!found) {
+                    throw new ApiError(404, "Ticket not found");
+               }
+
+               // Only the user who created the ticket may change it
+               if (found.userId !== req.currentUser?.id) {
+                    throw new ApiError(403, "You are not allowed to update this ticket");
+               }
+
+               found.set({ title, price });
+               await found.save({ session });
+               ticket = found;
+          });
+     } finally {
+          await session.endSession();
      }
-
-     // Only the user who created the ticket may change it
-     if (ticket.userId !== req.currentUser?.id) {
-          throw new ApiError(403, "You are not allowed to update this ticket");
-     }
-
-     ticket.set({ title, price });
-     await ticket.save();
 
      await new TicketUpdatedPublisher(producer).publish({
           id: ticket.id,

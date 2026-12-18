@@ -54,7 +54,7 @@ def env_secret(secret_name, env_file, deployment):
 # src/ is synced into the container and picked up by `node --watch`; a
 # dependency change rebuilds the image.
 # ---------------------------------------------------------------------------
-def node_service(image, context, deployment, host_port, secret_name):
+def node_service(image, context, deployment, host_port, secret_name, extra_deps=[]):
     docker_build(
         image,
         context,
@@ -74,7 +74,7 @@ def node_service(image, context, deployment, host_port, secret_name):
         labels=['services'],
         # The Secret has to exist before the pod starts, or the container
         # comes up with no MONGO_URI and crashes on boot.
-        resource_deps=[secret_name],
+        resource_deps=[secret_name] + extra_deps,
     )
 
 # ===========================================================================
@@ -87,7 +87,7 @@ node_service('clevinmw/auth', 'auth', 'auth-deployment', 3000, 'auth-secrets')
 # Tickets service  (http://localhost:3002)
 # ===========================================================================
 env_secret('tickets-secrets', 'tickets/.env', 'tickets-deployment')
-node_service('clevinmw/tickets', 'tickets', 'tickets-deployment', 3002, 'tickets-secrets')
+node_service('clevinmw/tickets', 'tickets', 'tickets-deployment', 3002, 'tickets-secrets', extra_deps=['tickets-mongo-init'])
 
 # ===========================================================================
 # Client (Next.js)  (http://localhost:3001)
@@ -156,5 +156,16 @@ local_resource(
     cmd='kubectl delete job kafka-topics-init --ignore-not-found && kubectl apply -f infra/kafka/',
     deps=['infra/kafka'],
     resource_deps=['kafka-depl'],
+    labels=['infra'],
+)
+# Makes tickets-mongo a replica set (transactions need one). Lives in
+# infra/mongo, not infra/k8s, because a Job can't be edited in place. The data
+# is not persisted, so if the Mongo pod restarts the set is lost: re-run this
+# resource (click the refresh icon in Tilt, or `tilt trigger tickets-mongo-init`).
+local_resource(
+    'tickets-mongo-init',
+    cmd='kubectl delete job tickets-mongo-init --ignore-not-found && kubectl apply -f infra/mongo/ && kubectl wait --for=condition=complete --timeout=120s job/tickets-mongo-init',
+    deps=['infra/mongo'],
+    resource_deps=['tickets-mongo-depl'],
     labels=['infra'],
 )
