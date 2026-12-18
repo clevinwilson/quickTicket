@@ -18,6 +18,12 @@ spec:
           envFrom:
             - secretRef:
                 name: tickets-secrets
+          env:
+            # Kafka clientId = this pod's name (e.g. tickets-deployment-7c9d-x2k4p),
+            - name: KAFKA_CLIENT_ID
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.name
 
 ---
 apiVersion: v1

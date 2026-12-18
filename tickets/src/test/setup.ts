@@ -20,6 +20,7 @@ beforeAll(async () => {
 
 // Start every test from an empty database so tests can't affect each other.
 beforeEach(async () => {
+    vi.clearAllMocks(); // reset recorded calls so each test only sees its own events
     const collections = (await mongoose.connection.db?.collections()) ?? [];
     for (const collection of collections) {
         await collection.deleteMany({});

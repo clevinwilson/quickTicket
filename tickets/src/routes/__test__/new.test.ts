@@ -1,5 +1,6 @@
 import request from 'supertest';
-import { expect, it } from "vitest";
+import { expect, it, vi } from "vitest";
+import { producer } from '../../kafka.ts';
 import app from '../../app.ts';
 import { signin } from '../../test/auth-helper.ts';
 import { Ticket } from '../../models/ticket.model.ts';
@@ -87,4 +88,36 @@ it('creates a ticket if valid title and price are provided', async () => {
     expect(tickets.length).toEqual(1);
     expect(tickets[0]?.title).toEqual(title);
     expect(tickets[0]?.price).toEqual(price);
+});
+
+it('publishes a ticket.created event', async () => {
+    const res = await request(app)
+        .post('/api/tickets')
+        .set('Cookie', signin())
+        .send({ title: 'concert', price: 20 })
+        .expect(201);
+
+    const ticket = res.body.data.ticket;
+
+    expect(producer.send).toHaveBeenCalledTimes(1);
+
+    const call = vi.mocked(producer.send).mock.calls[0]![0] as any;
+    expect(call.topic).toEqual('ticket.created');
+    expect(call.messages[0].key).toEqual(ticket.id);
+    expect(JSON.parse(call.messages[0].value)).toEqual({
+        id: ticket.id,
+        title: 'concert',
+        price: 20,
+        userId: ticket.userId,
+    });
+});
+
+it('does not publish an event if the request is invalid', async () => {
+    await request(app)
+        .post('/api/tickets')
+        .set('Cookie', signin())
+        .send({ title: '', price: 20 })
+        .expect(400);
+
+    expect(producer.send).not.toHaveBeenCalled();
 });

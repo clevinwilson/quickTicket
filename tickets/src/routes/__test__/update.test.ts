@@ -1,6 +1,7 @@
 import request from 'supertest';
 import mongoose from 'mongoose';
-import { expect, it } from 'vitest';
+import { expect, it, vi } from 'vitest';
+import { producer } from '../../kafka.ts';
 
 import app from "../../app.ts";
 import { signin } from "../../test/auth-helper.ts";
@@ -82,4 +83,39 @@ it("updates the title and price for the owner", async () => {
 
     expect(res.body.data.ticket.title).toEqual("newtitle");
     expect(res.body.data.ticket.price).toEqual(30.5);
+})
+
+
+it("publishes a ticket.updated event", async () => {
+    const cookie = signin();
+    const id = await createTicket(cookie);
+    vi.mocked(producer.send).mockClear(); // ignore the ticket.created event from createTicket
+
+    await request(app).put(`/api/tickets/${id}`)
+        .set("Cookie", cookie)
+        .send({ title: "newtitle", price: 30 })
+        .expect(200);
+
+    expect(producer.send).toHaveBeenCalledTimes(1);
+
+    const call = vi.mocked(producer.send).mock.calls[0]![0] as any;
+    expect(call.topic).toEqual("ticket.updated");
+    expect(call.messages[0].key).toEqual(id);
+    expect(JSON.parse(call.messages[0].value)).toMatchObject({
+        id,
+        title: "newtitle",
+        price: 30,
+    });
+})
+
+it("does not publish an event if the update is rejected", async () => {
+    const id = await createTicket(signin("owner@test.com"));
+    vi.mocked(producer.send).mockClear();
+
+    await request(app).put(`/api/tickets/${id}`)
+        .set("Cookie", signin("other@test.com"))
+        .send({ title: "newtitle", price: 30 })
+        .expect(403);
+
+    expect(producer.send).not.toHaveBeenCalled();
 })
