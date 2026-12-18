@@ -19,7 +19,7 @@ it('can fetch a list of tickets', async () => {
     await createTicket();
     await createTicket();
 
-    const res = await request(app).get('/api/tickets').send().expect(200);
+    const res = await request(app).get('/api/tickets').set("Cookie", signin()).send().expect(200);
 
     expect(res.body.data.tickets.length).toEqual(3);
 })

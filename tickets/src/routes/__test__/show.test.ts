@@ -9,6 +9,7 @@ it('returns a 404 if the ticket is not found', async () => {
 
     await request(app)
         .get(`/api/tickets/${id}`)
+        .set('Cookie', signin())
         .send()
         .expect(404)
 })
@@ -18,9 +19,11 @@ it('returns the ticket if the ticket is found', async () => {
     const title = 'concert';
     const price = 20;
 
+    const cookie = signin();
+
     const ticketResponse = await request(app)
         .post('/api/tickets')
-        .set('Cookie', signin())
+        .set('Cookie', cookie)
         .send({
             title,
             price
@@ -31,6 +34,7 @@ it('returns the ticket if the ticket is found', async () => {
 
     const ticketRes = await request(app)
         .get(`/api/tickets/${ticketId}`)
+        .set('Cookie', cookie)
         .send()
         .expect(200)
 
@@ -41,6 +45,7 @@ it('returns the ticket if the ticket is found', async () => {
 it('returns a 400 if the ticket id is invalid', async () => {
     await request(app)
         .get('/api/tickets/not-a-valid-id')
+        .set('Cookie', signin())
         .send()
         .expect(400)
 })

@@ -78,7 +78,7 @@ it("updates the title and price for the owner", async () => {
         .send({ title: "newtitle", price: 30.50 })
         .expect(200);
 
-    const res = await request(app).get(`/api/tickets/${id}`).expect(200);
+    const res = await request(app).get(`/api/tickets/${id}`).set("Cookie", cookie).expect(200);
 
     expect(res.body.data.ticket.title).toEqual("newtitle");
     expect(res.body.data.ticket.price).toEqual(30.5);

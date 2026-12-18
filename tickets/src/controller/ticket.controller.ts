@@ -15,15 +15,18 @@ const createNewTicket = asyncHandler(async (req, res) => {
      const newTicket = await Ticket.create({
           title,
           price,
-          userId: user!.id,
+          userId: user?.id
      });
+
+     newTicket.save();
 
      await new TicketCreatedPublisher(producer).publish({
           id: newTicket.id,
-          title: newTicket.title,
-          price: newTicket.price,
-          userId: newTicket.userId,
+          title: newTicket.title as string,
+          price: newTicket.price as number,
+          userId: newTicket.userId as string,
      });
+
 
      return res.status(201).json(new ApiResponse(201, { ticket: newTicket }, "Ticket created successfully"));
 });
@@ -66,9 +69,9 @@ const updateTicket = asyncHandler(async (req, res) => {
 
      await new TicketUpdatedPublisher(producer).publish({
           id: ticket.id,
-          title: ticket.title,
-          price: ticket.price,
-          userId: ticket.userId,
+          title: ticket.title as string,
+          price: ticket.price as number,
+          userId: ticket.userId as string,
      });
 
      return res.status(200).json(new ApiResponse(200, { ticket }, "Ticket updated successfully"));
