@@ -11,7 +11,7 @@ try {
     await producer.connect();
 
     const server = app.listen(PORT, () => {
-        console.log(`Tickets server is running on port ${PORT}`);
+        console.log(`Orders server is running on port ${PORT}`);
     });
 
     let shuttingDown = false;

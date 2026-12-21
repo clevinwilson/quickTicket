@@ -2,7 +2,7 @@ import express from "express";
 import cookieSession from "cookie-session";
 
 import { errorHandler, notFoundHandler } from "@quickticket/common";
-// import ticketRoutes from "./routes/new.route.ts";
+import orderRoutes from "./routes/order.route.ts";
 
 const app = express();
 app.set('trust proxy', true); // telling the express that the rust the proxy server nginx
@@ -15,7 +15,7 @@ app.use(
     })
 )
 
-// app.use("/api/tickets", ticketRoutes);
+app.use("/api/orders", orderRoutes);
 app.use(notFoundHandler);
 app.use(errorHandler);
 
