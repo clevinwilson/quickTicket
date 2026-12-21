@@ -1,0 +1,41 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: orders-deployment
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: orders
+  template:
+    metadata:
+      labels:
+        app: orders
+    spec:
+      containers:
+        - name: orders
+          image: clevinmw/orders
+          envFrom:
+            - secretRef:
+                name: orders-secrets
+          env:
+            # Kafka clientId = this pod's name (e.g. orders-deployment-7c9d-x2k4p),
+            - name: KAFKA_CLIENT_ID
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.name
+
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: orders-srv
+spec:
+  selector:
+    app: orders
+  ports:
+    - name: orders-http
+      protocol: TCP
+      port: 3000
+      targetPort: 3000
+    

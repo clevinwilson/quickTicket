@@ -1,0 +1,42 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: orders-mongo-depl
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: orders-mongo
+  template:
+    metadata:
+      labels:
+        app: orders-mongo
+    spec:
+      containers:
+        - name: orders-mongo
+          image: mongo
+          # Replica set mode: MongoDB transactions need it. The set itself is
+          # created by the orders-mongo-init Job (infra/mongo), once.
+          args: ['--replSet', 'rs0', '--bind_ip_all']
+          ports:
+            - name: db
+              containerPort: 27017
+          readinessProbe: # the Service only routes to the pod once Mongo is listening
+            tcpSocket:
+              port: 27017
+            initialDelaySeconds: 5
+            periodSeconds: 5
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: orders-mongo-srv
+spec:
+  type: ClusterIP
+  selector:
+    app: orders-mongo
+  ports:
+    - name: db
+      protocol: TCP
+      port: 27017
+      targetPort: 27017

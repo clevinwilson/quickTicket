@@ -90,6 +90,12 @@ env_secret('tickets-secrets', 'tickets/.env', 'tickets-deployment')
 node_service('clevinmw/tickets', 'tickets', 'tickets-deployment', 3002, 'tickets-secrets', extra_deps=['tickets-mongo-init'])
 
 # ===========================================================================
+# Orders service  (http://localhost:3003)
+# ===========================================================================
+env_secret('orders-secrets', 'orders/.env', 'orders-deployment')
+node_service('clevinmw/orders', 'orders', 'orders-deployment', 3003, 'orders-secrets', extra_deps=['orders-mongo-init'])
+
+# ===========================================================================
 # Client (Next.js)  (http://localhost:3001)
 #
 # Not a node_service(): it has no `dev` build target and no src/ folder (Next
@@ -158,14 +164,24 @@ local_resource(
     resource_deps=['kafka-depl'],
     labels=['infra'],
 )
-# Makes tickets-mongo a replica set (transactions need one). Lives in
-# infra/mongo, not infra/k8s, because a Job can't be edited in place. The data
-# is not persisted, so if the Mongo pod restarts the set is lost: re-run this
-# resource (click the refresh icon in Tilt, or `tilt trigger tickets-mongo-init`).
-local_resource(
-    'tickets-mongo-init',
-    cmd='kubectl delete job tickets-mongo-init --ignore-not-found && kubectl apply -f infra/mongo/ && kubectl wait --for=condition=complete --timeout=120s job/tickets-mongo-init',
-    deps=['infra/mongo'],
-    resource_deps=['tickets-mongo-depl'],
-    labels=['infra'],
-)
+
+# ---------------------------------------------------------------------------
+# Makes <service>-mongo a one-node replica set (MongoDB transactions need one).
+# Each Job lives in its own folder, infra/mongo/<service>, not infra/k8s,
+# because a Job can't be edited in place: it is deleted and re-created
+# whenever its files change. The data is not persisted, so if a Mongo pod
+# restarts its replica set is lost: re-run the resource (refresh icon in Tilt,
+# or `tilt trigger <service>-mongo-init`).
+# ---------------------------------------------------------------------------
+def mongo_replica_set(service):
+    job = service + '-mongo-init'
+    local_resource(
+        job,
+        cmd='kubectl delete job %s --ignore-not-found && kubectl apply -f infra/mongo/%s/ && kubectl wait --for=condition=complete --timeout=120s job/%s' % (job, service, job),
+        deps=['infra/mongo/' + service],
+        resource_deps=[service + '-mongo-depl'],
+        labels=['infra'],
+    )
+
+mongo_replica_set('tickets')
+mongo_replica_set('orders')

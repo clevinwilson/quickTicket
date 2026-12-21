@@ -39,7 +39,15 @@ spec:
     - matches:
         - path:
             type: PathPrefix
+            value: /api/orders
+      backendRefs:
+        - name: orders-srv # the ClusterIP Service in ticket-depl.yaml
+          port: 3000 # the Service's port, not the container port
+    - matches:
+        - path:
+            type: PathPrefix
             value: /
       backendRefs:
         - name: client-srv # the ClusterIP Service in client-depl.yaml
           port: 3000 # the Service's port, not the container port
+          

@@ -1,0 +1,43 @@
+# Turns the standalone orders-mongo into a one-node replica set (rs0).
+# Transactions only work on a replica set. Safe to run repeatedly.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: orders-mongo-init
+spec:
+  backoffLimit: 5
+  ttlSecondsAfterFinished: 600
+  template:
+    spec:
+      restartPolicy: OnFailure
+      containers:
+        - name: init-replica-set
+          image: mongo # same image as the server, so mongosh is available
+          command: ['/bin/sh', '-c']
+          args:
+            - |
+              set -eu
+              HOST=orders-mongo-srv:27017
+
+              # Mongo may still be booting, so wait for it
+              until mongosh --host $HOST --quiet --eval 'db.adminCommand({ping:1}).ok' >/dev/null 2>&1; do
+                echo "waiting for mongo..."; sleep 2
+              done
+
+              # rs.status() throws if no replica set exists yet, then we create it.
+              # The member host must be the Service name so other pods can reach it.
+              mongosh --host $HOST --quiet --eval '
+                try {
+                  rs.status();
+                  print("replica set already initiated");
+                } catch (e) {
+                  print("initiating replica set");
+                  rs.initiate({ _id: "rs0", members: [{ _id: 0, host: "orders-mongo-srv:27017" }] });
+                }
+              '
+
+              # Wait until the node has become PRIMARY (writes and transactions need it)
+              until mongosh --host $HOST --quiet --eval 'db.hello().isWritablePrimary' | grep -q true; do
+                echo "waiting for primary..."; sleep 2
+              done
+              echo "replica set ready"
