@@ -1,6 +1,11 @@
-import { afterAll, beforeAll, beforeEach } from "vitest";
+import { afterAll, beforeAll, beforeEach, vi } from "vitest";
 import { MongoMemoryReplSet } from "mongodb-memory-server";
 import mongoose from "mongoose";
+
+// Tests have no Kafka, so the real producer is replaced with a fake one.
+vi.mock("../kafka.ts", () => ({
+    producer: { send: vi.fn() },
+}));
 
 /**
  * Each test file gets its own throwaway MongoDB running in memory, so tests
@@ -16,6 +21,7 @@ beforeAll(async () => {
 
 // Start every test from an empty database so tests can't affect each other.
 beforeEach(async () => {
+    vi.clearAllMocks(); // reset recorded calls so each test only sees its own events
     const collections = (await mongoose.connection.db?.collections()) ?? [];
     for (const collection of collections) {
         await collection.deleteMany({});

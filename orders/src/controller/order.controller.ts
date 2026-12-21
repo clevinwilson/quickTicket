@@ -3,7 +3,10 @@ import { ApiError } from "@quickticket/common";
 import { ApiResponse } from "../utils/api-response.ts";
 import { asyncHandler } from "../utils/async-handler.ts";
 import { Order, OrderStatus } from "../models/order.model.ts";
-import { Ticket } from "../models/ticket.model.ts";
+import { Ticket, type TicketDoc } from "../models/ticket.model.ts";
+import { OrderCreatedPublisher } from "../events/order-created-publisher.ts";
+import { OrderCancelledPublisher } from "../events/order-cancelled-publisher.ts";
+import { producer } from "../kafka.ts";
 
 // How long a user has to pay before the ticket is released again
 const EXPIRATION_WINDOW_SECONDS = 15 * 60;
@@ -33,6 +36,17 @@ const createNewOrder = asyncHandler(async (req, res) => {
      });
 
      await order.populate("ticket");
+
+     await new OrderCreatedPublisher(producer).publish({
+          id: order.id,
+          status: order.status as OrderStatus,
+          userId: order.userId,
+          expiresAt: expiresAt.toISOString(),
+          ticket: {
+               id: ticket.id,
+               price: ticket.price,
+          },
+     });
 
      return res.status(201).json(new ApiResponse(201, { order }, "Order created successfully"));
 });
@@ -64,7 +78,8 @@ const getOrderById = asyncHandler(async (req, res) => {
 // status cancelled, so the history stays and the ticket is free to order again
 const cancelOrder = asyncHandler(async (req, res) => {
      const { id } = req.params;
-     const order = await Order.findById(id).populate("ticket");
+     // <{ ticket: TicketDoc }> tells TypeScript the ticket is the populated document, not an id
+     const order = await Order.findById(id).populate<{ ticket: TicketDoc }>("ticket");
 
      if (!order) {
           throw new ApiError(404, "Order not found");
@@ -83,6 +98,14 @@ const cancelOrder = asyncHandler(async (req, res) => {
      if (order.status !== OrderStatus.Cancelled) {
           order.status = OrderStatus.Cancelled;
           await order.save();
+
+          // Only when it really changed, so cancelling twice sends one event
+          await new OrderCancelledPublisher(producer).publish({
+               id: order.id,
+               ticket: {
+                    id: order.ticket.id,
+               },
+          });
      }
 
      return res.status(200).json(new ApiResponse(200, { order }, "Order cancelled successfully"));

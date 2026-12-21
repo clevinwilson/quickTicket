@@ -1,12 +1,13 @@
 import request from 'supertest';
 import mongoose from 'mongoose';
-import { expect, it } from "vitest";
+import { expect, it, vi } from "vitest";
 import { OrderStatus } from '@quickticket/common';
 
 import app from '../../app.ts';
 import { signin } from '../../test/auth-helper.ts';
 import { buildTicket } from '../../test/ticket-helper.ts';
 import { Order } from '../../models/order.model.ts';
+import { producer } from '../../kafka.ts';
 
 it('has a route handler for POST /api/orders', async () => {
     const res = await request(app)
@@ -131,4 +132,49 @@ it('sets the order to expire about 15 minutes from now', async () => {
     const msUntilExpiry = new Date(res.body.data.order.expiresAt).getTime() - before;
     expect(msUntilExpiry).toBeGreaterThan(14 * 60 * 1000);
     expect(msUntilExpiry).toBeLessThan(16 * 60 * 1000);
+});
+
+
+it('publishes an order.created event', async () => {
+    const ticket = await buildTicket('concert', 20);
+    const userId = new mongoose.Types.ObjectId().toHexString();
+
+    const res = await request(app)
+        .post('/api/orders')
+        .set('Cookie', signin('test@test.com', userId))
+        .send({ ticketId: ticket.id })
+        .expect(201);
+
+    const order = res.body.data.order;
+
+    expect(producer.send).toHaveBeenCalledTimes(1);
+
+    const call = vi.mocked(producer.send).mock.calls[0]![0] as any;
+    expect(call.topic).toEqual('order.created');
+    expect(call.messages[0].key).toEqual(order.id);
+    expect(JSON.parse(call.messages[0].value)).toEqual({
+        id: order.id,
+        status: OrderStatus.Created,
+        userId,
+        expiresAt: order.expiresAt,
+        ticket: { id: ticket.id, price: 20 },
+    });
+});
+
+it('does not publish an event if the order is rejected', async () => {
+    const ticket = await buildTicket();
+
+    // invalid body, unknown ticket
+    await request(app).post('/api/orders').set('Cookie', signin()).send({}).expect(400);
+    await request(app)
+        .post('/api/orders')
+        .set('Cookie', signin())
+        .send({ ticketId: new mongoose.Types.ObjectId().toHexString() })
+        .expect(404);
+
+    // already reserved: only the first order publishes
+    await request(app).post('/api/orders').set('Cookie', signin()).send({ ticketId: ticket.id }).expect(201);
+    await request(app).post('/api/orders').set('Cookie', signin('b@test.com')).send({ ticketId: ticket.id }).expect(400);
+
+    expect(producer.send).toHaveBeenCalledTimes(1);
 });

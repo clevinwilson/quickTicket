@@ -1,12 +1,13 @@
 import request from 'supertest';
 import mongoose from 'mongoose';
-import { expect, it } from "vitest";
+import { expect, it, vi } from "vitest";
 import { OrderStatus } from '@quickticket/common';
 
 import app from '../../app.ts';
 import { signin } from '../../test/auth-helper.ts';
 import { buildTicket } from '../../test/ticket-helper.ts';
 import { Order } from '../../models/order.model.ts';
+import { producer } from '../../kafka.ts';
 
 const createOrder = async (cookie: string[]) => {
     const ticket = await buildTicket();
@@ -99,4 +100,50 @@ it('no longer has a DELETE route', async () => {
     const id = await createOrder(cookie);
 
     await request(app).delete(`/api/orders/${id}`).set('Cookie', cookie).expect(404);
+});
+
+
+it('publishes an order.canceled event with the order and ticket ids', async () => {
+    const cookie = signin();
+    const id = await createOrder(cookie);
+    const order = await Order.findById(id);
+    vi.mocked(producer.send).mockClear(); // ignore the order.created event from createOrder
+
+    await request(app).patch(`/api/orders/${id}/cancel`).set('Cookie', cookie).expect(200);
+
+    expect(producer.send).toHaveBeenCalledTimes(1);
+
+    const call = vi.mocked(producer.send).mock.calls[0]![0] as any;
+    expect(call.topic).toEqual('order.canceled');
+    expect(call.messages[0].key).toEqual(id);
+    expect(JSON.parse(call.messages[0].value)).toEqual({
+        id,
+        ticket: { id: order?.ticket.toString() },
+    });
+});
+
+it('publishes only once if the order is cancelled twice', async () => {
+    const cookie = signin();
+    const id = await createOrder(cookie);
+    vi.mocked(producer.send).mockClear();
+
+    await request(app).patch(`/api/orders/${id}/cancel`).set('Cookie', cookie).expect(200);
+    await request(app).patch(`/api/orders/${id}/cancel`).set('Cookie', cookie).expect(200);
+
+    expect(producer.send).toHaveBeenCalledTimes(1);
+});
+
+it('does not publish an event if the cancel is rejected', async () => {
+    const owner = signin('owner@test.com'); // one cookie = one user id
+    const id = await createOrder(owner);
+    vi.mocked(producer.send).mockClear();
+
+    // someone else's order
+    await request(app).patch(`/api/orders/${id}/cancel`).set('Cookie', signin('other@test.com')).expect(403);
+
+    // a paid order
+    await Order.findByIdAndUpdate(id, { status: OrderStatus.Complete });
+    await request(app).patch(`/api/orders/${id}/cancel`).set('Cookie', owner).expect(400);
+
+    expect(producer.send).not.toHaveBeenCalled();
 });
