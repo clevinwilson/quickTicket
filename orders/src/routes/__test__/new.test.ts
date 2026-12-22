@@ -158,6 +158,7 @@ it('publishes an order.created event', async () => {
         userId,
         expiresAt: order.expiresAt,
         ticket: { id: ticket.id, price: 20 },
+        version: 0,
     });
 });
 

@@ -1,4 +1,4 @@
-import { Schema, model, type InferSchemaType, type HydratedDocument } from "mongoose";
+import { Schema, model, type InferSchemaType } from "mongoose";
 import { OrderStatus } from "@quickticket/common";
 export { OrderStatus };
 
@@ -29,11 +29,12 @@ const orderSchema = new Schema(
     },
     {
         timestamps: true,
+        versionKey: "version",       // store the version as `version` instead of `__v`
+        optimisticConcurrency: true, // bump it on every save() and reject writes based on a stale version
         toJSON: {
             transform(_doc, ret: Record<string, any>) {
                 ret.id = ret._id;
                 delete ret._id;
-                delete ret.__v;
                 return ret;
             },
         },
@@ -59,6 +60,6 @@ const orderSchema = new Schema(
 );
 
 export type IOrder = InferSchemaType<typeof orderSchema>;
-export type OrderDoc = HydratedDocument<IOrder>;
+export type OrderDoc = InstanceType<typeof Order>; // from the model, so it knows the `version` key
 
 export const Order = model("Order", orderSchema);

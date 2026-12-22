@@ -1,3 +1,4 @@
+import mongoose from "mongoose";
 import { ApiError } from "@quickticket/common";
 
 import { ApiResponse } from "../utils/api-response.ts";
@@ -42,6 +43,7 @@ const createNewOrder = asyncHandler(async (req, res) => {
           status: order.status as OrderStatus,
           userId: order.userId,
           expiresAt: expiresAt.toISOString(),
+          version: order.version,
           ticket: {
                id: ticket.id,
                price: ticket.price,
@@ -97,11 +99,20 @@ const cancelOrder = asyncHandler(async (req, res) => {
      // Cancelling twice is harmless: an already cancelled order just stays cancelled
      if (order.status !== OrderStatus.Cancelled) {
           order.status = OrderStatus.Cancelled;
-          await order.save();
+          try {
+               await order.save();
+          } catch (err) {
+               // The order was changed by someone else between our read and write
+               if (err instanceof mongoose.Error.VersionError) {
+                    throw new ApiError(409, "Order was changed by someone else, please retry");
+               }
+               throw err;
+          }
 
           // Only when it really changed, so cancelling twice sends one event
           await new OrderCancelledPublisher(producer).publish({
                id: order.id,
+               version: order.version,
                ticket: {
                     id: order.ticket.id,
                },

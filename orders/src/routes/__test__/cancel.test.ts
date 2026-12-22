@@ -119,6 +119,7 @@ it('publishes an order.canceled event with the order and ticket ids', async () =
     expect(JSON.parse(call.messages[0].value)).toEqual({
         id,
         ticket: { id: order?.ticket.toString() },
+        version: 1, // created at 0, the cancel save bumped it
     });
 });
 
