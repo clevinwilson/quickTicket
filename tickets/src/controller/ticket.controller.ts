@@ -35,6 +35,7 @@ const createNewTicket = asyncHandler(async (req, res) => {
           title: newTicket.title as string,
           price: newTicket.price as number,
           userId: newTicket.userId as string,
+          version: newTicket.version,
      });
 
 
@@ -85,6 +86,12 @@ const updateTicket = asyncHandler(async (req, res) => {
                await found.save({ session });
                ticket = found;
           });
+     } catch (err) {
+          // Someone saved a newer version of this ticket between our read and write
+          if (err instanceof mongoose.Error.VersionError) {
+               throw new ApiError(409, "Ticket was changed by someone else, please retry");
+          }
+          throw err;
      } finally {
           await session.endSession();
      }
@@ -94,6 +101,7 @@ const updateTicket = asyncHandler(async (req, res) => {
           title: ticket.title as string,
           price: ticket.price as number,
           userId: ticket.userId as string,
+          version: ticket.version,
      });
 
      return res.status(200).json(new ApiResponse(200, { ticket }, "Ticket updated successfully"));

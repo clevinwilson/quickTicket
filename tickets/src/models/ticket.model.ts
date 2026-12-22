@@ -1,4 +1,4 @@
-import { Schema, model, type InferSchemaType, type HydratedDocument } from "mongoose";
+import { Schema, model, type InferSchemaType } from "mongoose";
 
 const ticketSchema = new Schema(
     {
@@ -20,12 +20,13 @@ const ticketSchema = new Schema(
     },
     {
         timestamps: true,
+        versionKey: "version",       // store it as `version` instead of `__v`
+        optimisticConcurrency: true, // bump it on every save() and reject stale writes
         toJSON: {
             // Shape the JSON returned to clients: expose `id`, hide Mongo internals
             transform(_doc, ret: Record<string, any>) {
                 ret.id = ret._id;
                 delete ret._id;
-                delete ret.__v;
                 return ret;
             },
         },
@@ -34,6 +35,7 @@ const ticketSchema = new Schema(
 
 // Types inferred from the schema (single source of truth)
 export type ITicket = InferSchemaType<typeof ticketSchema>;
-export type TicketDoc = HydratedDocument<ITicket>;
+export type TicketDoc = InstanceType<typeof Ticket>;
+
 
 export const Ticket = model("Ticket", ticketSchema);

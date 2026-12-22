@@ -13,6 +13,12 @@ const ticketSchema = new Schema(
             required: true,
             trim: true,
         },
+        // Version of the ticket in the tickets service, copied from its events
+        version: {
+            type: Number,
+            required: true,
+            default: 0,
+        },
         price: {
             type: Number,
             required: true,
@@ -21,6 +27,7 @@ const ticketSchema = new Schema(
     },
     {
         timestamps: true,
+        versionKey: false, // the version comes from the tickets service, mongoose must not manage it
         toJSON: {
             transform(_doc, ret: Record<string, any>) {
                 ret.id = ret._id;

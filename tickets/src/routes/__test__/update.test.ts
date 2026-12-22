@@ -105,7 +105,25 @@ it("publishes a ticket.updated event", async () => {
         id,
         title: "newtitle",
         price: 30,
+        version: 1,
     });
+})
+
+it("increments the version on every update", async () => {
+    const cookie = signin();
+    const id = await createTicket(cookie);
+
+    for (const expected of [1, 2, 3]) {
+        vi.mocked(producer.send).mockClear();
+
+        await request(app).put(`/api/tickets/${id}`)
+            .set("Cookie", cookie)
+            .send({ title: "newtitle", price: 30 + expected })
+            .expect(200);
+
+        const call = vi.mocked(producer.send).mock.calls[0]![0] as any;
+        expect(JSON.parse(call.messages[0].value).version).toEqual(expected);
+    }
 })
 
 it("does not publish an event if the update is rejected", async () => {

@@ -109,6 +109,7 @@ it('publishes a ticket.created event', async () => {
         title: 'concert',
         price: 20,
         userId: ticket.userId,
+        version: 0,
     });
 });
 

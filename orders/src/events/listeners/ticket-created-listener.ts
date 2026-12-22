@@ -5,11 +5,11 @@ export class TicketCreatedListener extends BaseListener<typeof Topics.TicketCrea
     readonly topic = Topics.TicketCreated;
 
     async onMessage(data: TicketCreatedData): Promise<void> {
-        const { id, title, price } = data;
-        
+        const { id, title, price, version } = data;
+
         await Ticket.updateOne(
             { _id: id },
-            { $setOnInsert: { title, price } },
+            { $setOnInsert: { title, price, version } },
             { upsert: true }
         );
     }
