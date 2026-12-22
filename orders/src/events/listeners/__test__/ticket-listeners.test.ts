@@ -43,11 +43,26 @@ it("applies a newer update", async () => {
     expect(await Ticket.findById(id)).toMatchObject({ price: 50, version: 1 });
 });
 
-it("ignores a stale update (v1 arriving after v2)", async () => {
+it("acks a stale update (v1 arriving after v2 was applied) without changing the ticket", async () => {
     const id = newId();
     await created.onMessage(event(id, 0));
+    await updated.onMessage(event(id, 1, 50));
     await updated.onMessage(event(id, 2, 70));
-    await updated.onMessage(event(id, 1, 50)); // late, must not overwrite v2
+
+    await expect(updated.onMessage(event(id, 1, 50))).resolves.toBeUndefined();
+
+    expect(await Ticket.findById(id)).toMatchObject({ price: 70, version: 2 });
+});
+
+it("rejects a version gap (v2 before v1) so Kafka redelivers it, then applies it in order", async () => {
+    const id = newId();
+    await created.onMessage(event(id, 0));
+
+    await expect(updated.onMessage(event(id, 2, 70))).rejects.toThrow();
+    expect(await Ticket.findById(id)).toMatchObject({ version: 0 }); // untouched
+
+    await updated.onMessage(event(id, 1, 50)); // v1 arrives
+    await updated.onMessage(event(id, 2, 70)); // the redelivered v2 now works
 
     expect(await Ticket.findById(id)).toMatchObject({ price: 70, version: 2 });
 });
@@ -62,11 +77,14 @@ it("ignores a duplicate update", async () => {
     expect(await Ticket.findById(id)).toMatchObject({ price: 50, version: 1 });
 });
 
-it("keeps the update when it arrives before the created event", async () => {
+it("rejects an update that arrives before the created event, then applies it", async () => {
     const id = newId();
-    await updated.onMessage(event(id, 2, 70));
-    await created.onMessage(event(id, 0)); // late create must not overwrite v2
 
-    expect(await Ticket.countDocuments()).toEqual(1);
-    expect(await Ticket.findById(id)).toMatchObject({ price: 70, version: 2 });
+    await expect(updated.onMessage(event(id, 1, 50))).rejects.toThrow();
+    expect(await Ticket.countDocuments()).toEqual(0); // nothing was invented
+
+    await created.onMessage(event(id, 0));
+    await updated.onMessage(event(id, 1, 50)); // the redelivered update
+
+    expect(await Ticket.findById(id)).toMatchObject({ price: 50, version: 1 });
 });
