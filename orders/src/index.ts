@@ -1,14 +1,18 @@
-import "dotenv/config"; // must be first, so env vars exist before kafka.ts reads them
+import "dotenv/config";
 import mongoose from "mongoose";
+
 import app from "./app.ts";
 import connectDB from "./db/index.ts";
 import { producer } from "./kafka.ts";
+import { startListeners, stopListeners } from "./events/listeners/index.ts";
 
 const PORT = process.env.PORT || 3000;
 
 try {
     await connectDB();
     await producer.connect();
+
+    await startListeners();
 
     const server = app.listen(PORT, () => {
         console.log(`Orders server is running on port ${PORT}`);
@@ -27,9 +31,11 @@ try {
         try {
             // 1. no new requests, wait for the running ones
             await new Promise((resolve) => server.close(resolve));
-            // 2. send anything still waiting, then disconnect Kafka
+            // 2. leave the consumer groups cleanly
+            await stopListeners();
+            // 3. send anything still waiting, then disconnect Kafka
             await producer.disconnect();
-            // 3. close the database
+            // 4. close the database
             await mongoose.disconnect();
             console.log("Shutdown complete");
             process.exit(0);

@@ -38,7 +38,7 @@ const connectDB = async () => {
                 serverSelectionTimeoutMS: 5000,
             });
 
-            console.log("Tickets MongoDB connected");
+            console.log("Orders MongoDB connected");
             return;
         } catch (error) {
             if (attempt === MAX_ATTEMPTS) {

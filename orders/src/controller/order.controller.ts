@@ -4,8 +4,8 @@ import { ApiResponse } from "../utils/api-response.ts";
 import { asyncHandler } from "../utils/async-handler.ts";
 import { Order, OrderStatus } from "../models/order.model.ts";
 import { Ticket, type TicketDoc } from "../models/ticket.model.ts";
-import { OrderCreatedPublisher } from "../events/order-created-publisher.ts";
-import { OrderCancelledPublisher } from "../events/order-cancelled-publisher.ts";
+import { OrderCreatedPublisher } from "../events/publishers/order-created-publisher.ts";
+import { OrderCancelledPublisher } from "../events/publishers/order-cancelled-publisher.ts";
 import { producer } from "../kafka.ts";
 
 // How long a user has to pay before the ticket is released again
