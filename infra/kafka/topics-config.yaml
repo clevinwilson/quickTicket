@@ -9,5 +9,6 @@ data:
     ticket.updated,3,604800000
     order.created,3,604800000
     order.canceled,3,604800000
+    order.expired,3,604800000
   REPLICATION_FACTOR: '1'   # prod: 3
   MIN_ISR: '1'              # prod: 2

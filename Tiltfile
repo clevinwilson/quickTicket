@@ -185,3 +185,29 @@ def mongo_replica_set(service):
 
 mongo_replica_set('tickets')
 mongo_replica_set('orders')
+
+# ===========================================================================
+# Expiration service: no HTTP, so no port forward
+# ===========================================================================
+env_secret('expiration-secrets', 'expiration/.env', 'expiration-deployment')
+
+docker_build(
+    'clevinmw/expiration',
+    'expiration',
+    target='dev',
+    live_update=[
+        fall_back_on([
+            'expiration/package.json',
+            'expiration/package-lock.json',
+        ]),
+        sync('expiration/src', '/app/src'),
+    ],
+)
+
+k8s_resource(
+    'expiration-deployment',
+    labels=['services'],
+    resource_deps=['expiration-secrets', 'expiration-redis-depl', 'kafka-topics'],
+)
+
+k8s_resource('expiration-redis-depl', labels=['infra'])

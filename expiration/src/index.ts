@@ -1,9 +1,13 @@
 import "dotenv/config"; // must be first, so env vars exist before kafka.ts reads them
 
 import { producer } from "./kafka.ts";
+import { startListeners, stopListeners } from "./events/listeners/index.ts";
+import { startExpirationWorker, stopExpirationWorker } from "./queues/expiration-queue.ts";
 
 try {
     await producer.connect();
+    startExpirationWorker(); 
+    await startListeners();
 
     console.log("Expiration service is running");
 
@@ -18,6 +22,9 @@ try {
         setTimeout(() => process.exit(1), 10_000).unref();
 
         try {
+            // stop the listeners first: they publish events, so they need the producer
+            await stopListeners();
+            await stopExpirationWorker();
             await producer.disconnect();
             console.log("Shutdown complete");
             process.exit(0);
