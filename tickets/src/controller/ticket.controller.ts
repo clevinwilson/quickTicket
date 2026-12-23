@@ -5,8 +5,8 @@ import { ApiError } from "@quickticket/common";
 import { ApiResponse } from "../utils/api-response.ts";
 import { asyncHandler } from "../utils/async-handler.ts";
 import { Ticket, type TicketDoc } from "../models/ticket.model.ts";
-import { TicketCreatedPublisher } from "../events/ticket-created-publisher.ts";
-import { TicketUpdatedPublisher } from "../events/ticket-updated-publisher.ts";
+import { TicketCreatedPublisher } from "../events/publishers/ticket-created-publisher.ts";
+import { TicketUpdatedPublisher } from "../events/publishers/ticket-updated-publisher.ts";
 import { producer } from "../kafka.ts";
 
 const createNewTicket = asyncHandler(async (req, res) => {

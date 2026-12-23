@@ -12,11 +12,13 @@ const ticketSchema = new Schema(
             required: true,
             min: 0,
         },
-        // The id of the user who created the ticket (from req.currentUser.id)
         userId: {
             type: String,
             required: true,
         },
+        orderId: {
+            type: String
+        }
     },
     {
         timestamps: true,
