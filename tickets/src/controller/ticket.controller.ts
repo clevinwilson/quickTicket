@@ -77,6 +77,11 @@ const updateTicket = asyncHandler(async (req, res) => {
                     throw new ApiError(404, "Ticket not found");
                }
 
+               // A reserved ticket (an order is in progress) can't be edited
+               if (found.orderId) {
+                    throw new ApiError(400, "Ticket is reserved and cannot be edited");
+               }
+
                // Only the user who created the ticket may change it
                if (found.userId !== req.currentUser?.id) {
                     throw new ApiError(403, "You are not allowed to update this ticket");

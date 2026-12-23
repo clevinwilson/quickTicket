@@ -31,10 +31,10 @@ try {
         try {
             // 1. no new requests, wait for the running ones
             await new Promise((resolve) => server.close(resolve));
-            // 2. send anything still waiting, then disconnect Kafka
-            await producer.disconnect();
-            // 3. Stop listeners
+            // 2. stop the listeners first: they publish events, so they need the producer
             await stopListeners();
+            // 3. send anything still waiting, then disconnect Kafka
+            await producer.disconnect();
             // 4. close the database
             await mongoose.disconnect();
             console.log("Shutdown complete");

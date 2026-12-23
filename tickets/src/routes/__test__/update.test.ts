@@ -5,7 +5,7 @@ import { producer } from '../../kafka.ts';
 
 import app from "../../app.ts";
 import { signin } from "../../test/auth-helper.ts";
-
+import { Ticket } from '../../models/ticket.model.ts';
 
 it("returns 404 if the provided id does not exist", async () => {
     const id = new mongoose.Types.ObjectId().toHexString();
@@ -136,4 +136,21 @@ it("does not publish an event if the update is rejected", async () => {
         .expect(403);
 
     expect(producer.send).not.toHaveBeenCalled();
+})
+
+it('rejects update if the ticker is reserved', async ()=>{
+    const cookie = signin();
+    const id = await createTicket(cookie);
+
+    const ticket = await Ticket.findById(id);
+    ticket?.set({
+        orderId: new mongoose.Types.ObjectId().toHexString()
+    })
+    ticket?.save();
+
+    await request(app)
+        .put(`/api/tickets/${id}`)
+        .set("Cookie", cookie)
+        .send({ title: "newtitle", price: 30 })
+        .expect(400);
 })
