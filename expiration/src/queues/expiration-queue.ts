@@ -1,6 +1,9 @@
 import { Queue, Worker } from "bullmq";
 import { Redis } from "ioredis";
 
+import { OrderExpiredPublisher } from "../events/publishers/order-expired-publisher.ts";
+import { producer } from "../kafka.ts";
+
 const QUEUE_NAME = "order-expiration";
 
 // BullMQ 6 does not bundle a Redis client: ioredis is installed separately, and
@@ -27,6 +30,8 @@ export const startExpirationWorker = () => {
         QUEUE_NAME,
         async (job) => {
             console.log(`Order ${job.data.orderId} expired`);
+
+            await new OrderExpiredPublisher(producer).publish({ id: job.data.orderId });
         },
         { connection: workerConnection }
     );

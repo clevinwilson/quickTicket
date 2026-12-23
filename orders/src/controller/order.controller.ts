@@ -10,7 +10,7 @@ import { OrderCancelledPublisher } from "../events/publishers/order-cancelled-pu
 import { producer } from "../kafka.ts";
 
 // How long a user has to pay before the ticket is released again
-const EXPIRATION_WINDOW_SECONDS = 1 * 60;
+const EXPIRATION_WINDOW_SECONDS = 15 * 60;
 
 const createNewOrder = asyncHandler(async (req, res) => {
      const { ticketId } = req.body;

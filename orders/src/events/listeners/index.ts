@@ -1,6 +1,7 @@
 import { createConsumer } from "../../kafka.ts";
 import { TicketCreatedListener } from "./ticket-created-listener.ts";
 import { TicketUpdatedListener } from "./ticket-updated-listener.ts";
+import { OrderExpiredListener } from "./order-expired-listener.ts";
 
 // One consumer per listener (a consumer can only run() once).
 // groupId is the same on every pod, so pods share the work.
@@ -8,6 +9,7 @@ import { TicketUpdatedListener } from "./ticket-updated-listener.ts";
 const registry = [
     { groupId: "orders-ticket-created", Listener: TicketCreatedListener },
     { groupId: "orders-ticket-updated", Listener: TicketUpdatedListener },
+    { groupId: "orders-order-expired", Listener: OrderExpiredListener },
 ];
 
 const consumers = registry.map(({ groupId }) => createConsumer(groupId));

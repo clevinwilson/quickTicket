@@ -13,7 +13,7 @@
   "type": "module",
   "dependencies": {
     "@confluentinc/kafka-javascript": "^1.11.1",
-    "@quickticket/common": "^2.1.1",
+    "@quickticket/common": "^2.1.2",
     "bullmq": "^6.9.0",
     "dotenv": "^18.0.10",
     "ioredis": "^6.2.0",
