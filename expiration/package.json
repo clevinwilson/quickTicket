@@ -1,0 +1,25 @@
+{
+  "name": "expiration",
+  "version": "1.0.0",
+  "description": "Publishes order.expired when the payment window of an order runs out",
+  "main": "src/index.ts",
+  "scripts": {
+    "dev": "node --watch src/index.ts",
+    "start": "node src/index.ts",
+    "test": "vitest",
+    "typecheck": "tsc --noEmit"
+  },
+  "license": "ISC",
+  "type": "module",
+  "dependencies": {
+    "@confluentinc/kafka-javascript": "^1.11.1",
+    "@quickticket/common": "^2.1.1",
+    "dotenv": "^18.0.10",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.6",
+    "typescript": "^7.0.2",
+    "vitest": "^5.1.2"
+  }
+}
