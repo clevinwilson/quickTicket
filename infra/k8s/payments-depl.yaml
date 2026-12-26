@@ -1,0 +1,41 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: payments-deployment
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: payments
+  template:
+    metadata:
+      labels:
+        app: payments
+    spec:
+      containers:
+        - name: payments
+          image: clevinmw/payments
+          envFrom:
+            - secretRef:
+                name: payments-secrets
+          env:
+            # Kafka clientId = this pod's name (e.g. payments-deployment-7c9d-x2k4p),
+            - name: KAFKA_CLIENT_ID
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.name
+
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: payments-srv
+spec:
+  selector:
+    app: payments
+  ports:
+    - name: payments-http
+      protocol: TCP
+      port: 3000
+      targetPort: 3000
+    

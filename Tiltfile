@@ -185,6 +185,7 @@ def mongo_replica_set(service):
 
 mongo_replica_set('tickets')
 mongo_replica_set('orders')
+mongo_replica_set('payments')
 
 # ===========================================================================
 # Expiration service: no HTTP, so no port forward
@@ -211,3 +212,9 @@ k8s_resource(
 )
 
 k8s_resource('expiration-redis-depl', labels=['infra'])
+
+# ===========================================================================
+# Payments service  (http://localhost:3004)
+# ===========================================================================
+env_secret('payments-secrets', 'payments/.env', 'payments-deployment')
+node_service('clevinmw/payments', 'payments', 'payments-deployment', 3004, 'payments-secrets', extra_deps=['payments-mongo-init'])
