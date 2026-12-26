@@ -1,0 +1,44 @@
+import "dotenv/config"; // must be first, so env vars exist before other modules read them
+import mongoose from "mongoose";
+
+import app from "./app.ts";
+import connectDB from "./db/index.ts";
+
+const PORT = process.env.PORT || 3000;
+
+try {
+    await connectDB();
+
+    const server = app.listen(PORT, () => {
+        console.log(`Payments server is running on port ${PORT}`);
+    });
+
+    let shuttingDown = false;
+
+    const shutdown = async (signal: string) => {
+        if (shuttingDown) return; // ignore a second signal
+        shuttingDown = true;
+        console.log(`${signal} received, shutting down`);
+
+        // Safety net: force exit if something hangs
+        setTimeout(() => process.exit(1), 10_000).unref();
+
+        try {
+            // 1. no new requests, wait for the running ones
+            await new Promise((resolve) => server.close(resolve));
+            // 2. close the database
+            await mongoose.disconnect();
+            console.log("Shutdown complete");
+            process.exit(0);
+        } catch (err) {
+            console.log(err);
+            process.exit(1);
+        }
+    };
+
+    process.on("SIGTERM", () => shutdown("SIGTERM")); // Kubernetes stopping the pod
+    process.on("SIGINT", () => shutdown("SIGINT")); // Ctrl+C
+} catch (err) {
+    console.log(err);
+    process.exit(1);
+}
