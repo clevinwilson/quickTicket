@@ -6,6 +6,7 @@ import { OrderStatus } from "@quickticket/common";
 
 import app from "../../app.ts";
 import { Order } from "../../models/order.model.ts";
+import { Payment } from "../../models/payment.model.ts";
 import { stripe } from "../../stripe.ts";
 import { signin } from "../../test/auth-helper.ts";
 
@@ -86,4 +87,50 @@ it("returns 400 when the payment needs more action and is not completed", async 
     const res = await pay(signin("me@test.com", userId), order.id).expect(400);
 
     expect(res.body.message).toContain("requires_action");
+});
+
+it("saves the payment with the order id and Stripe's id", async () => {
+    const userId = newId();
+    const order = await buildOrder(userId);
+    vi.mocked(stripe.paymentIntents.create).mockResolvedValueOnce({
+        id: "pi_123",
+        status: "succeeded",
+    } as any);
+
+    await pay(signin("me@test.com", userId), order.id).expect(201);
+
+    const payment = await Payment.findOne({ orderId: order.id });
+    expect(payment).not.toBeNull();
+    expect(payment!.stripeId).toEqual("pi_123");
+    expect(payment!.version).toEqual(0);
+    expect(await Payment.countDocuments()).toEqual(1);
+});
+
+it("saves no payment when the order is rejected", async () => {
+    await pay(signin(), newId()).expect(404); // unknown order
+
+    expect(await Payment.countDocuments()).toEqual(0);
+});
+
+it("saves no payment when the card is declined or the payment is not completed", async () => {
+    const userId = newId();
+    const order = await buildOrder(userId);
+    const cookie = signin("me@test.com", userId);
+
+    vi.mocked(stripe.paymentIntents.create).mockRejectedValueOnce(
+        new Stripe.errors.StripeCardError({
+            type: "card_error",
+            message: "Your card was declined.",
+            statusCode: 402,
+        } as any)
+    );
+    await pay(cookie, order.id).expect(402);
+
+    vi.mocked(stripe.paymentIntents.create).mockResolvedValueOnce({
+        id: "pi_123",
+        status: "requires_action",
+    } as any);
+    await pay(cookie, order.id).expect(400);
+
+    expect(await Payment.countDocuments()).toEqual(0);
 });

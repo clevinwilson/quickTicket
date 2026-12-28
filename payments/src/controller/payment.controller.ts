@@ -6,6 +6,7 @@ import { asyncHandler } from "../utils/async-handler.ts";
 import type { CreatePaymentBody } from "../schemas/new-payment.schema.ts";
 import { Order } from "../models/order.model.ts";
 import { stripe } from "../stripe.ts";
+import { Payment } from "../models/payment.model.ts";
 
 const createPayment = asyncHandler(async (req, res) => {
     const { paymentMethodId, orderId } = req.body as CreatePaymentBody;
@@ -47,6 +48,11 @@ const createPayment = asyncHandler(async (req, res) => {
     if (intent.status !== "succeeded") {
         throw new ApiError(400, `Payment was not completed (${intent.status})`);
     }
+
+    await Payment.insertOne({
+        orderId,
+        stripeId: intent.id 
+    })
 
     return res.status(201).json(new ApiResponse(201, { success: true }, "Payment received"));
 });
