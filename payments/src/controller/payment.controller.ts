@@ -7,6 +7,8 @@ import type { CreatePaymentBody } from "../schemas/new-payment.schema.ts";
 import { Order } from "../models/order.model.ts";
 import { stripe } from "../stripe.ts";
 import { Payment } from "../models/payment.model.ts";
+import { PaymentCreatedPublisher } from "../events/publishers/payment-created-publisher.ts";
+import { producer } from "../kafka.ts";
 
 const createPayment = asyncHandler(async (req, res) => {
     const { paymentMethodId, orderId } = req.body as CreatePaymentBody;
@@ -49,10 +51,17 @@ const createPayment = asyncHandler(async (req, res) => {
         throw new ApiError(400, `Payment was not completed (${intent.status})`);
     }
 
-    await Payment.insertOne({
+    const payment = await Payment.insertOne({
         orderId,
-        stripeId: intent.id 
-    })
+        stripeId: intent.id,
+    });
+
+    // Kafka is not part of the database write, so publish only after the payment is saved
+    await new PaymentCreatedPublisher(producer).publish({
+        id: payment.id,
+        orderId: payment.orderId,
+        stripeId: payment.stripeId,
+    });
 
     return res.status(201).json(new ApiResponse(201, { success: true }, "Payment received"));
 });

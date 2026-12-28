@@ -8,6 +8,7 @@ import app from "../../app.ts";
 import { Order } from "../../models/order.model.ts";
 import { Payment } from "../../models/payment.model.ts";
 import { stripe } from "../../stripe.ts";
+import { producer } from "../../kafka.ts";
 import { signin } from "../../test/auth-helper.ts";
 
 const newId = () => new mongoose.Types.ObjectId().toHexString();
@@ -133,4 +134,41 @@ it("saves no payment when the card is declined or the payment is not completed",
     await pay(cookie, order.id).expect(400);
 
     expect(await Payment.countDocuments()).toEqual(0);
+});
+
+it("publishes a payment.created event with the payment, order and Stripe ids", async () => {
+    const userId = newId();
+    const order = await buildOrder(userId);
+    vi.mocked(stripe.paymentIntents.create).mockResolvedValueOnce({
+        id: "pi_123",
+        status: "succeeded",
+    } as any);
+
+    await pay(signin("me@test.com", userId), order.id).expect(201);
+
+    const payment = await Payment.findOne({ orderId: order.id });
+
+    expect(producer.send).toHaveBeenCalledTimes(1);
+    const call = vi.mocked(producer.send).mock.calls[0]![0] as any;
+    expect(call.topic).toEqual("payment.created");
+    expect(call.messages[0].key).toEqual(payment!.id);
+    expect(JSON.parse(call.messages[0].value)).toEqual({
+        id: payment!.id,
+        orderId: order.id,
+        stripeId: "pi_123",
+    });
+});
+
+it("publishes nothing when the payment is rejected", async () => {
+    await pay(signin(), newId()).expect(404); // unknown order
+
+    const userId = newId();
+    const order = await buildOrder(userId);
+    vi.mocked(stripe.paymentIntents.create).mockResolvedValueOnce({
+        id: "pi_123",
+        status: "requires_action",
+    } as any);
+    await pay(signin("me@test.com", userId), order.id).expect(400);
+
+    expect(producer.send).not.toHaveBeenCalled();
 });

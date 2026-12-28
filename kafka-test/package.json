@@ -15,7 +15,7 @@
   "type": "module",
   "dependencies": {
     "@confluentinc/kafka-javascript": "^1.11.1",
-    "@quickticket/common": "^2.0.0",
+    "@quickticket/common": "^2.1.4",
     "zod": "^4.6.7"
   },
   "devDependencies": {
