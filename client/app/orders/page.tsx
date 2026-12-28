@@ -17,44 +17,44 @@ async function OrderList() {
 
   return (
     <>
-        {res.status === 401 ? (
-          <p className="rounded-2xl border border-dashed border-border bg-surface px-6 py-12 text-center text-sm text-muted">
-            Sign in to see your orders.
-          </p>
-        ) : res.data.data.orders.length === 0 ? (
-          <p className="rounded-2xl border border-dashed border-border bg-surface px-6 py-12 text-center text-sm text-muted">
-            No orders yet.
-          </p>
-        ) : (
-          <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {res.data.data.orders.map((o) => {
-              const status = statusStyles[o.status] ?? { label: o.status, classes: "bg-border text-muted" };
-              return (
-                <li key={o.id}>
-                  <Link
-                    href={`/orders/${o.id}`}
-                    className="group flex h-full flex-col justify-between gap-6 rounded-2xl border border-border bg-surface p-5 shadow-sm transition hover:-translate-y-0.5 hover:border-primary/40 hover:shadow-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
-                  >
-                    <div className="flex items-start justify-between gap-3">
-                      <div className="min-w-0">
-                        <h2 className="line-clamp-2 text-base font-semibold leading-snug tracking-tight">{o.ticket.title}</h2>
-                        <p className="mt-1 truncate font-mono text-xs text-muted">Order {o.id}</p>
-                      </div>
-                      <span className={`shrink-0 rounded-full px-2.5 py-0.5 text-xs font-medium ${status.classes}`}>
-                        {status.label}
-                      </span>
+      {res.status === 401 ? (
+        <p className="rounded-2xl border border-dashed border-border bg-surface px-6 py-12 text-center text-sm text-muted">
+          Sign in to see your orders.
+        </p>
+      ) : res.data.data.orders.length === 0 ? (
+        <p className="rounded-2xl border border-dashed border-border bg-surface px-6 py-12 text-center text-sm text-muted">
+          No orders yet.
+        </p>
+      ) : (
+        <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          {res.data.data.orders.map((o) => {
+            const status = statusStyles[o.status] ?? { label: o.status, classes: "bg-border text-muted" };
+            return (
+              <li key={o.id}>
+                <Link
+                  href={`/orders/${o.id}`}
+                  className="group flex h-full flex-col justify-between gap-6 rounded-2xl border border-border bg-surface p-5 shadow-sm transition hover:-translate-y-0.5 hover:border-primary/40 hover:shadow-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+                >
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="min-w-0">
+                      <h2 className="line-clamp-2 text-base font-semibold leading-snug tracking-tight">{o.ticket.title}</h2>
+                      <p className="mt-1 truncate font-mono text-xs text-muted">Order {o.id}</p>
                     </div>
-  
-                    <div className="flex items-end justify-between border-t border-border pt-4">
-                      <span className="text-xs uppercase tracking-wide text-muted">Total</span>
-                      <p className="text-xl font-semibold tabular-nums text-primary">{o.ticket.price}</p>
-                    </div>
-                  </Link>
-                </li>
-              );
-            })}
-          </ul>
-        )}
+                    <span className={`shrink-0 rounded-full px-2.5 py-0.5 text-xs font-medium ${status.classes}`}>
+                      {status.label}
+                    </span>
+                  </div>
+
+                  <div className="flex items-end justify-between border-t border-border pt-4">
+                    <span className="text-xs uppercase tracking-wide text-muted">Total</span>
+                    <p className="text-xl font-semibold tabular-nums text-primary">{o.ticket.price}</p>
+                  </div>
+                </Link>
+              </li>
+            );
+          })}
+        </ul>
+      )}
     </>
   );
 }
