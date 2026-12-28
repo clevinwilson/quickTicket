@@ -1,28 +1,52 @@
+import Stripe from "stripe";
+import { ApiError, OrderStatus } from "@quickticket/common";
+
 import { ApiResponse } from "../utils/api-response.ts";
 import { asyncHandler } from "../utils/async-handler.ts";
 import type { CreatePaymentBody } from "../schemas/new-payment.schema.ts";
 import { Order } from "../models/order.model.ts";
-import { ApiError, OrderStatus } from "@quickticket/common";
+import { stripe } from "../stripe.ts";
 
-// POST /api/payments - for now it only logs the body. Charging the order comes next.
 const createPayment = asyncHandler(async (req, res) => {
-    const { token, orderId } = req.body as CreatePaymentBody;
+    const { paymentMethodId, orderId } = req.body as CreatePaymentBody;
 
     const order = await Order.findById(orderId);
 
-    if(!order){
-        throw new ApiError(404,"order not found");
+    if (!order) {
+        throw new ApiError(404, "order not found");
     }
 
-    if(order.userId != req.currentUser?.id){
+    if (order.userId != req.currentUser?.id) {
         throw new ApiError(401, "Not authorized")
     }
 
-    if(order.status === OrderStatus.Cancelled){
-        throw new ApiError(400, "cannot pay forr cancelled order")
+    if (order.status === OrderStatus.Cancelled) {
+        throw new ApiError(400, "cannot pay for cancelled order")
     }
 
-    
+    let intent: Stripe.PaymentIntent;
+    try {
+        intent = await stripe.paymentIntents.create(
+            {
+                amount: Math.round(order.price * 100),   // Stripe wants the smallest unit: paise or cents
+                currency: "inr",                         // or "usd"
+                payment_method: paymentMethodId,         // the card, from the browser
+                confirm: true,                           // charge now
+                automatic_payment_methods: { enabled: true, allow_redirects: "never" },
+            },
+            { idempotencyKey: `order-${order.id}` }      // one order can only be charged once
+        );
+    } catch (err) {
+        if (err instanceof Stripe.errors.StripeError) {
+            throw new ApiError(err.statusCode ?? 400, err.message);
+        }
+        throw err;
+    }
+
+    // e.g. "requires_action" (the card needs extra authentication): not paid yet
+    if (intent.status !== "succeeded") {
+        throw new ApiError(400, `Payment was not completed (${intent.status})`);
+    }
 
     return res.status(201).json(new ApiResponse(201, { success: true }, "Payment received"));
 });

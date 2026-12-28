@@ -1,10 +1,12 @@
 import request from "supertest";
 import mongoose from "mongoose";
-import { expect, it } from "vitest";
+import Stripe from "stripe";
+import { expect, it, vi } from "vitest";
 import { OrderStatus } from "@quickticket/common";
 
 import app from "../../app.ts";
 import { Order } from "../../models/order.model.ts";
+import { stripe } from "../../stripe.ts";
 import { signin } from "../../test/auth-helper.ts";
 
 const newId = () => new mongoose.Types.ObjectId().toHexString();
@@ -14,7 +16,7 @@ const buildOrder = (userId: string, status = OrderStatus.Created) =>
     Order.create({ _id: newId(), userId, price: 20, status, version: 0 });
 
 const pay = (cookie: string[], orderId: string) =>
-    request(app).post("/api/payments").set("Cookie", cookie).send({ token: "tok_visa", orderId });
+    request(app).post("/api/payments").set("Cookie", cookie).send({ paymentMethodId: "pm_card_visa", orderId });
 
 it("returns 404 when paying for an order that does not exist", async () => {
     await pay(signin(), newId()).expect(404);
@@ -38,4 +40,50 @@ it("accepts a payment for the user's own, active order", async () => {
     const order = await buildOrder(userId);
 
     await pay(signin("me@test.com", userId), order.id).expect(201);
+});
+
+it("charges Stripe with the order's price in the smallest unit, the card, and an idempotency key", async () => {
+    const userId = newId();
+    const order = await Order.create({ _id: newId(), userId, price: 30.5, status: OrderStatus.Created, version: 0 });
+
+    await pay(signin("me@test.com", userId), order.id).expect(201);
+
+    expect(stripe.paymentIntents.create).toHaveBeenCalledTimes(1);
+    const [params, options] = vi.mocked(stripe.paymentIntents.create).mock.calls[0]!;
+    expect(params).toMatchObject({ amount: 3050, payment_method: "pm_card_visa", confirm: true });
+    expect(options).toEqual({ idempotencyKey: `order-${order.id}` });
+});
+
+it("does not call Stripe when the order is rejected", async () => {
+    await pay(signin(), newId()).expect(404); // unknown order
+
+    expect(stripe.paymentIntents.create).not.toHaveBeenCalled();
+});
+
+it("returns Stripe's own message when the card is declined", async () => {
+    const userId = newId();
+    const order = await buildOrder(userId);
+    const declined = new Stripe.errors.StripeCardError({
+        type: "card_error",
+        message: "Your card was declined.",
+        statusCode: 402,
+    } as any);
+    vi.mocked(stripe.paymentIntents.create).mockRejectedValueOnce(declined);
+
+    const res = await pay(signin("me@test.com", userId), order.id).expect(402);
+
+    expect(res.body.message).toEqual("Your card was declined.");
+});
+
+it("returns 400 when the payment needs more action and is not completed", async () => {
+    const userId = newId();
+    const order = await buildOrder(userId);
+    vi.mocked(stripe.paymentIntents.create).mockResolvedValueOnce({
+        id: "pi_test",
+        status: "requires_action",
+    } as any);
+
+    const res = await pay(signin("me@test.com", userId), order.id).expect(400);
+
+    expect(res.body.message).toContain("requires_action");
 });

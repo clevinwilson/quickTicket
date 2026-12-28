@@ -1,6 +1,15 @@
-import { afterAll, beforeAll, beforeEach } from "vitest";
+import { afterAll, beforeAll, beforeEach, vi } from "vitest";
 import { MongoMemoryServer } from "mongodb-memory-server";
 import mongoose from "mongoose";
+
+// Tests never call Stripe: the client is replaced with a fake that approves every payment.
+vi.mock("../stripe.ts", () => ({
+    stripe: {
+        paymentIntents: {
+            create: vi.fn().mockResolvedValue({ id: "pi_test", status: "succeeded" }),
+        },
+    },
+}));
 
 /**
  * Each test file gets its own throwaway MongoDB running in memory, so tests

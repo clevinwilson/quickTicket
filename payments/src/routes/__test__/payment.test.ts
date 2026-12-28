@@ -20,20 +20,20 @@ it("has a POST route on /api/payments", async () => {
 it("returns 401 if the user is not signed in", async () => {
     await request(app)
         .post("/api/payments")
-        .send({ token: "tok_visa", orderId: orderId() })
+        .send({ paymentMethodId: "pm_card_visa", orderId: orderId() })
         .expect(401);
 });
 
-it("returns 400 for an invalid token or order id", async () => {
+it("returns 400 for an invalid payment method or order id", async () => {
     const cookie = signin();
 
     for (const body of [
         {},
-        { token: "tok_visa" },
+        { paymentMethodId: "pm_card_visa" },
         { orderId: orderId() },
-        { token: "   ", orderId: orderId() },
-        { token: "tok_visa", orderId: "not-an-id" },
-        { token: 123, orderId: orderId() },
+        { paymentMethodId: "   ", orderId: orderId() },
+        { paymentMethodId: "pm_card_visa", orderId: "not-an-id" },
+        { paymentMethodId: 123, orderId: orderId() },
     ]) {
         await request(app).post("/api/payments").set("Cookie", cookie).send(body).expect(400);
     }
