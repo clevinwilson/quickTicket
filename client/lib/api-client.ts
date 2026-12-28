@@ -12,7 +12,9 @@ api.interceptors.request.use(async (config) => {
 
     config.baseURL = process.env.GATEWAY_URL;
     config.headers.set("Host", process.env.GATEWAY_HOST);
-    config.headers.set("cookie", incoming.get("cookie") ?? "");
+
+    const cookie = (incoming.get("cookie") ?? "").replaceAll("%3D", "=");
+    config.headers.set("cookie", cookie);
   } else {
     console.log("Client-side request to:", config.url);
     // Browser: same host, and cookies are sent automatically
