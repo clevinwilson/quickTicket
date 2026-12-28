@@ -10,6 +10,9 @@ async function UserMenu() {
   if (user) {
     return (
       <>
+        <Link href="/orders" className="text-sm font-medium hover:text-primary">
+          My tickets
+        </Link>
         <span className="hidden text-sm text-muted sm:inline">{user.email}</span>
         <SignoutButton />
       </>

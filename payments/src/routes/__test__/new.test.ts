@@ -53,7 +53,7 @@ it("charges Stripe with the order's price in the smallest unit, the card, and an
     expect(stripe.paymentIntents.create).toHaveBeenCalledTimes(1);
     const [params, options] = vi.mocked(stripe.paymentIntents.create).mock.calls[0]!;
     expect(params).toMatchObject({ amount: 3050, payment_method: "pm_card_visa", confirm: true });
-    expect(options).toEqual({ idempotencyKey: `order-${order.id}` });
+    expect(options).toEqual({ idempotencyKey: `order-${order.id}-pm_card_visa` });
 });
 
 it("does not call Stripe when the order is rejected", async () => {
@@ -171,4 +171,17 @@ it("publishes nothing when the payment is rejected", async () => {
     await pay(signin("me@test.com", userId), order.id).expect(400);
 
     expect(producer.send).not.toHaveBeenCalled();
+});
+
+it("does not charge again when the order already has a payment; it publishes the event again", async () => {
+    const userId = newId();
+    const order = await buildOrder(userId);
+    const cookie = signin("me@test.com", userId);
+
+    await pay(cookie, order.id).expect(201);
+    await pay(cookie, order.id).expect(201);
+
+    expect(stripe.paymentIntents.create).toHaveBeenCalledTimes(1);
+    expect(await Payment.countDocuments({ orderId: order.id })).toEqual(1);
+    expect(producer.send).toHaveBeenCalledTimes(2);
 });

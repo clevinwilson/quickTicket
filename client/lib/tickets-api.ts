@@ -13,3 +13,8 @@ export const getTicket = (id: string) =>
   api.get<{ data: { ticket: Ticket } }>(`/api/tickets/${id}`, {
     validateStatus: (s) => s === 200 || s === 400 || s === 401 || s === 404,
   });
+
+export const getOrderedTickets = () =>
+  api.get<{ data: { tickets:  Ticket[] } }>(`/api/tickets`, {
+    validateStatus: (s) => s === 200 || s === 400 || s === 401 || s === 404,
+  });

@@ -27,6 +27,17 @@ const createPayment = asyncHandler(async (req, res) => {
         throw new ApiError(400, "cannot pay for cancelled order")
     }
 
+
+    const existing = await Payment.findOne({ orderId });
+    if (existing) {
+        await new PaymentCreatedPublisher(producer).publish({
+            id: existing.id,
+            orderId: existing.orderId,
+            stripeId: existing.stripeId,
+        });
+        return res.status(201).json(new ApiResponse(201, { success: true }, "Payment already received"));
+    }
+
     let intent: Stripe.PaymentIntent;
     try {
         intent = await stripe.paymentIntents.create(
@@ -37,7 +48,7 @@ const createPayment = asyncHandler(async (req, res) => {
                 confirm: true,                           // charge now
                 automatic_payment_methods: { enabled: true, allow_redirects: "never" },
             },
-            { idempotencyKey: `order-${order.id}` }      // one order can only be charged once
+            { idempotencyKey: `order-${order.id}-${paymentMethodId}` }   // same card + same order = one charge. A new card is a new request, so the key must differ
         );
     } catch (err) {
         if (err instanceof Stripe.errors.StripeError) {

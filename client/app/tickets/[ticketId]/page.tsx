@@ -4,6 +4,8 @@ import { Suspense } from "react";
 import { connection } from "next/server";
 
 import { getTicket } from "@/lib/tickets-api";
+import { purchaseTicketAction } from "./actions";
+import { PurchaseButton } from "./purchase-button";
 
 async function TicketDetails({ params }: { params: Promise<{ ticketId: string }> }) {
   const { ticketId } = await params;
@@ -37,6 +39,11 @@ async function TicketDetails({ params }: { params: Promise<{ ticketId: string }>
         <span className="text-xs uppercase tracking-wide text-muted">Price</span>
         <p className="text-3xl font-semibold tabular-nums text-primary">{ticket.price}</p>
       </div>
+
+      {/* bind() passes the ticket id to the action; the form still works before JavaScript loads */}
+      <form action={purchaseTicketAction.bind(null, ticket.id)} className="mt-6">
+        <PurchaseButton disabled={Boolean(ticket.orderId)} />
+      </form>
     </div>
   );
 }
