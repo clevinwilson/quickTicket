@@ -9,7 +9,7 @@ try {
     startExpirationWorker(); 
     await startListeners();
 
-    console.log("Expiration service is running");
+    console.log("Expiration service is running successfully");
 
     let shuttingDown = false;
 
