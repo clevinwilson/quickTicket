@@ -15,7 +15,7 @@ try {
     await startListeners();
 
     const server = app.listen(PORT, () => {
-        console.log(`Orders server is running on port ${PORT}`);
+        console.log(`Orders server is running on port ${PORT} successfully`);
     });
 
     let shuttingDown = false;
