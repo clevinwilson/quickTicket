@@ -1,0 +1,50 @@
+# ---------------------------------------------------------------------------
+# Implementation: Envoy Gateway (CNCF). Install it once per cluster:
+#   helm install eg oci://docker.io/envoyproxy/gateway-helm --version v1.10.0 \
+#     -n envoy-gateway-system --create-namespace
+# The chart ships the Gateway API CRDs, so nothing else to install.
+# ---------------------------------------------------------------------------
+
+apiVersion: gateway.networking.k8s.io/v1 # stable Gateway API group (v1.6.1 ships with Envoy Gateway v1.10)
+kind: GatewayClass # cluster-scoped: declares WHICH controller implements our Gateways (the "nginx" of old)
+metadata:
+  name: envoy-gateway # name we reference from the Gateway below
+spec:
+  controllerName: gateway.envoyproxy.io/gatewayclass-controller # fixed string Envoy Gateway watches for
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: Gateway # the actual entry point into the cluster - replaces the Ingress object's infrastructure half
+metadata:
+  name: quickticket-gateway # referenced by every HTTPRoute via parentRefs
+spec:
+  gatewayClassName: envoy-gateway # binds this Gateway to the GatewayClass above
+  infrastructure:
+    parametersRef: # how Envoy Gateway should deploy the proxy for this Gateway (see EnvoyProxy below)
+      group: gateway.envoyproxy.io
+      kind: EnvoyProxy
+      name: quickticket-proxy
+  listeners:
+    - name: http # name of this listener, referenced by sectionName in a route if needed
+      protocol: HTTP # plain HTTP for local dev; swap to HTTPS + certificateRefs for production TLS
+      port: 80 # reached locally through the Tilt port-forward localhost:80 -> envoy-quickticket svc
+      allowedRoutes:
+        namespaces:
+          from: Same # only HTTPRoutes in this same namespace may attach - the secure default
+---
+# AWS proxy settings. type LoadBalancer makes AWS create a public Network Load
+# Balancer (NLB) in front of Envoy. The Service name stays fixed because the
+# client GATEWAY_URL uses it.
+apiVersion: gateway.envoyproxy.io/v1alpha1
+kind: EnvoyProxy
+metadata:
+  name: quickticket-proxy # referenced by the Gateway's infrastructure.parametersRef
+spec:
+  provider:
+    type: Kubernetes
+    kubernetes:
+      envoyService:
+        name: envoy-quickticket # keep: the client reaches the APIs through this name
+        type: LoadBalancer # AWS creates a public load balancer
+        annotations:
+          service.beta.kubernetes.io/aws-load-balancer-type: nlb
+          service.beta.kubernetes.io/aws-load-balancer-cross-zone-load-balancing-enabled: "true"

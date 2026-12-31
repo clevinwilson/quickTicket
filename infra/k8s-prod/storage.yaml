@@ -1,0 +1,38 @@
+apiVersion: storage.k8s.io/v1
+kind: StorageClass               # HOW to make a disk
+metadata: { name: gp3 }
+provisioner: ebs.csi.aws.com     # the EBS add-on from Lesson 3
+parameters: { type: gp3 }
+volumeBindingMode: WaitForFirstConsumer   # create it in the pod's AZ
+reclaimPolicy: Delete                     # deleting the claim deletes the disk
+allowVolumeExpansion: true
+---
+apiVersion: v1
+kind: PersistentVolumeClaim      # "please give me a 5 GB disk"
+metadata: { name: auth-mongo-data }
+spec: { accessModes: [ReadWriteOnce], storageClassName: gp3, resources: { requests: { storage: 5Gi } } }
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata: { name: tickets-mongo-data }
+spec: { accessModes: [ReadWriteOnce], storageClassName: gp3, resources: { requests: { storage: 5Gi } } }
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata: { name: orders-mongo-data }
+spec: { accessModes: [ReadWriteOnce], storageClassName: gp3, resources: { requests: { storage: 5Gi } } }
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata: { name: payments-mongo-data }
+spec: { accessModes: [ReadWriteOnce], storageClassName: gp3, resources: { requests: { storage: 5Gi } } }
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata: { name: kafka-data }
+spec: { accessModes: [ReadWriteOnce], storageClassName: gp3, resources: { requests: { storage: 5Gi } } }
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata: { name: expiration-redis-data }
+spec: { accessModes: [ReadWriteOnce], storageClassName: gp3, resources: { requests: { storage: 5Gi } } }

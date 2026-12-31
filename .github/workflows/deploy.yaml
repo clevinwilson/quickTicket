@@ -1,0 +1,107 @@
+name: deploy
+
+on:
+  push:
+    branches: [main]          # a merged pull request is a push to main
+    paths:
+      - 'auth/**'
+      - 'tickets/**'
+      - 'orders/**'
+      - 'payments/**'
+      - 'expiration/**'
+      - 'client/**'
+  workflow_dispatch:          # adds a "Run workflow" button
+    inputs:
+      services:
+        description: 'Services to deploy, separated by spaces'
+        required: true
+        default: 'auth tickets orders payments expiration client'
+
+permissions:
+  id-token: write             # needed for the AWS login
+  contents: read
+
+env:
+  AWS_REGION: ap-southeast-2
+  CLUSTER: quickticket
+
+jobs:
+  changes:                    # which services changed?
+    runs-on: ubuntu-latest
+    outputs:
+      services: ${{ steps.pick.outputs.services }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0      # full history, so we can compare
+      - id: pick
+        env:
+          MANUAL: ${{ inputs.services }}
+          BEFORE: ${{ github.event.before }}
+          AFTER: ${{ github.sha }}
+        run: |
+          picked=""
+          if [ -n "$MANUAL" ]; then
+            picked="$MANUAL"
+          else
+            changed=$(git diff --name-only "$BEFORE" "$AFTER")
+            for s in auth tickets orders payments expiration client; do
+              if grep -q "^$s/" <<< "$changed"; then picked="$picked $s"; fi
+            done
+          fi
+          json=$(jq -cn --arg p "$picked" '$p | split(" ") | map(select(. != ""))')
+          echo "Deploying: $json"
+          echo "services=$json" >> "$GITHUB_OUTPUT"
+
+  deploy:                     # runs once for each changed service
+    needs: changes
+    if: needs.changes.outputs.services != '[]'
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false        # one failure doesn't stop the others
+      matrix:
+        service: ${{ fromJSON(needs.changes.outputs.services) }}
+    concurrency:
+      group: deploy-${{ matrix.service }}    # never deploy one service twice at once
+    env:
+      SERVICE: ${{ matrix.service }}
+      DEPLOYMENT: ${{ matrix.service == 'client' && 'client-depl' || format('{0}-deployment', matrix.service) }}
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Log in to AWS
+        uses: aws-actions/configure-aws-credentials@v6
+        with:
+          role-to-assume: arn:aws:iam::020865004282:role/github-deploy
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Log in to ECR
+        id: ecr
+        uses: aws-actions/amazon-ecr-login@v2
+
+      - name: Build and push the image
+        env:
+          IMAGE: ${{ steps.ecr.outputs.registry }}/quickticket/${{ matrix.service }}:${{ github.sha }}
+          STRIPE_PK: ${{ vars.STRIPE_PUBLISHABLE_KEY }}
+        run: |
+          args=()
+          if [ "$SERVICE" = "client" ]; then
+            if [ -z "$STRIPE_PK" ]; then
+              echo "::error::The STRIPE_PUBLISHABLE_KEY variable is not set in GitHub"
+              exit 1
+            fi
+            args+=(--build-arg "NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY=$STRIPE_PK")
+          fi
+          docker build --target runtime "${args[@]}" -t "$IMAGE" "$SERVICE"
+          docker push "$IMAGE"
+          echo "IMAGE=$IMAGE" >> "$GITHUB_ENV"
+
+      - name: Update EKS
+        run: |
+          aws eks update-kubeconfig --name "$CLUSTER" --region "$AWS_REGION"
+          kubectl set image "deployment/$DEPLOYMENT" "$SERVICE=$IMAGE"
+          if ! kubectl rollout status "deployment/$DEPLOYMENT" --timeout=180s; then
+            kubectl logs "deployment/$DEPLOYMENT" --tail=50 || true
+            kubectl rollout undo "deployment/$DEPLOYMENT"
+            exit 1
+          fi

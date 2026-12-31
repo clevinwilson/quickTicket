@@ -1,0 +1,16 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - auth-depl.yaml
+  - auth-mongo-depl.yaml
+  - client-depl.yaml
+  - expiration-depl.yaml
+  - expiration-redis-depl.yaml
+  - kafka-depl.yaml
+  - orders-depl.yaml
+  - orders-mongo-depl.yaml
+  - payments-depl.yaml
+  - payments-mongo-depl.yaml
+  - routes.yaml
+  - tickets-depl.yaml
+  - tickets-mongo-depl.yaml

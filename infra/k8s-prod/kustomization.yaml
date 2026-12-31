@@ -1,0 +1,104 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - ../k8s
+  - gateway.yaml
+  - storage.yaml
+
+# Use the ECR images instead of the Docker Hub names
+images:
+  - { name: clevinmw/auth, newName: 020865004282.dkr.ecr.ap-southeast-2.amazonaws.com/quickticket/auth, newTag: v1 }
+  - { name: clevinmw/tickets, newName: 020865004282.dkr.ecr.ap-southeast-2.amazonaws.com/quickticket/tickets, newTag: v1 }
+  - { name: clevinmw/orders, newName: 020865004282.dkr.ecr.ap-southeast-2.amazonaws.com/quickticket/orders, newTag: v1 }
+  - { name: clevinmw/payments, newName: 020865004282.dkr.ecr.ap-southeast-2.amazonaws.com/quickticket/payments, newTag: v1 }
+  - { name: clevinmw/expiration, newName: 020865004282.dkr.ecr.ap-southeast-2.amazonaws.com/quickticket/expiration, newTag: v1 }
+  - { name: clevinmw/client, newName: 020865004282.dkr.ecr.ap-southeast-2.amazonaws.com/quickticket/client, newTag: v2 }
+  - { name: mongo, newTag: "9.0" }
+
+patches:
+  # Web services: receive traffic only when port 3000 answers, with memory limits
+  - target: { kind: Deployment, name: "(auth|tickets|orders|payments)-deployment|client-depl" }
+    patch: |-
+      - op: add
+        path: /spec/template/spec/containers/0/readinessProbe
+        value: { tcpSocket: { port: 3000 }, periodSeconds: 5 }
+      - op: add
+        path: /spec/template/spec/containers/0/resources
+        value: { requests: { cpu: 50m, memory: 128Mi }, limits: { memory: 512Mi } }
+
+  # Every MongoDB: save to a disk. Recreate = stop the old pod before starting a new one
+  - target: { kind: Deployment, name: "(auth|tickets|orders|payments)-mongo-depl" }
+    patch: |-
+      - op: add
+        path: /spec/strategy
+        value: { type: Recreate }
+      - op: add
+        path: /spec/template/spec/containers/0/volumeMounts
+        value: [{ name: data, mountPath: /data/db }]
+      - op: add
+        path: /spec/template/spec/containers/0/resources
+        value: { requests: { cpu: 50m, memory: 256Mi }, limits: { memory: 768Mi } }
+
+  # Give each MongoDB its own disk
+  - target: { kind: Deployment, name: auth-mongo-depl }
+    patch: |-
+      - op: add
+        path: /spec/template/spec/volumes
+        value: [{ name: data, persistentVolumeClaim: { claimName: auth-mongo-data } }]
+  - target: { kind: Deployment, name: tickets-mongo-depl }
+    patch: |-
+      - op: add
+        path: /spec/template/spec/volumes
+        value: [{ name: data, persistentVolumeClaim: { claimName: tickets-mongo-data } }]
+  - target: { kind: Deployment, name: orders-mongo-depl }
+    patch: |-
+      - op: add
+        path: /spec/template/spec/volumes
+        value: [{ name: data, persistentVolumeClaim: { claimName: orders-mongo-data } }]
+  - target: { kind: Deployment, name: payments-mongo-depl }
+    patch: |-
+      - op: add
+        path: /spec/template/spec/volumes
+        value: [{ name: data, persistentVolumeClaim: { claimName: payments-mongo-data } }]
+
+  # Kafka: fsGroup lets its non-root user write to the disk
+  - target: { kind: Deployment, name: kafka-depl }
+    patch: |-
+      - op: add
+        path: /spec/template/spec/securityContext
+        value: { fsGroup: 1000 }
+      - op: add
+        path: /spec/template/spec/volumes
+        value: [{ name: data, persistentVolumeClaim: { claimName: kafka-data } }]
+      - op: add
+        path: /spec/template/spec/containers/0/volumeMounts
+        value: [{ name: data, mountPath: /var/lib/kafka/data }]
+      - op: add
+        path: /spec/template/spec/containers/0/env/-
+        value: { name: KAFKA_LOG_DIRS, value: /var/lib/kafka/data/logs }
+
+  # Redis: save to disk, so waiting order timers survive a restart
+  - target: { kind: Deployment, name: expiration-redis-depl }
+    patch: |-
+      - op: add
+        path: /spec/strategy
+        value: { type: Recreate }
+      - op: add
+        path: /spec/template/spec/volumes
+        value: [{ name: data, persistentVolumeClaim: { claimName: expiration-redis-data } }]
+      - op: add
+        path: /spec/template/spec/containers/0/volumeMounts
+        value: [{ name: data, mountPath: /data }]
+      - op: add
+        path: /spec/template/spec/containers/0/args
+        value: ["redis-server", "--appendonly", "yes"]
+
+  # Login: tell auth that the visitor used HTTPS
+  - target: { kind: HTTPRoute, name: auth-route }
+    patch: |-
+      - op: add
+        path: /spec/rules/0/filters
+        value:
+          - type: RequestHeaderModifier
+            requestHeaderModifier:
+              set: [{ name: X-Forwarded-Proto, value: https }]

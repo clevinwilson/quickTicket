@@ -1,11 +1,13 @@
 allow_k8s_contexts('docker-desktop')
 
-watch_file('infra/k8s')
-
-k8s_yaml([
-    f for f in listdir('infra/k8s')
-    if f.endswith('.yaml') or f.endswith('.yml')
-])
+# infra/k8s is shared by every environment, infra/k8s-dev is local only.
+# infra/k8s-prod is for production and is deliberately never loaded by Tilt.
+for folder in ['infra/k8s', 'infra/k8s-dev']:
+    watch_file(folder)
+    k8s_yaml([
+        f for f in listdir(folder)
+        if f.endswith('.yaml') or f.endswith('.yml')
+    ])
 
 # ===========================================================================
 # Shared helpers
@@ -107,6 +109,7 @@ env_secret('client-secrets', 'client/.env', 'client-depl')
 docker_build(
     'clevinmw/client',
     'client',
+    target='dev'
     live_update=[
         fall_back_on([
             'client/package.json',
